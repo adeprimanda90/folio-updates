@@ -275,7 +275,7 @@ window.folioDirty=()=>S.docs.some(d=>d.dirty);
 window.folioMenu=cmd=>{const ed=document.activeElement;const typing=ed&&(ed.isContentEditable||/INPUT|TEXTAREA/.test(ed.tagName));
   const A={open:openDialog,save:()=>saveDoc(),saveAs:()=>saveDoc(true),print:printDoc,newDoc:createBlankDoc,close:()=>{if(S.docs.length)closeDoc(S.active);},
     undo:()=>typing?document.execCommand("undo"):undo(),redo:()=>typing?document.execCommand("redo"):redo(),
-    ocr:ocrDialog,compress:compressDialog,exportPages:exportPagesDialog,exportImages:exportImagesDialog,savePassword:savePasswordDialog,batchSign:batchSignDialog,info:()=>openInfo('about'),updates:()=>{const M=openInfo('about');setTimeout(()=>{const b=M.$('#updNow');if(b){b.scrollIntoView({block:'center'});b.click();}},700);},tutorial:()=>openInfo('tutorial'),ideas:()=>openInfo('ideas'),zoomIn:()=>setZoom(S.zoom*1.2),zoomOut:()=>setZoom(S.zoom/1.2),fit:()=>fitWidth(),find:()=>{showSide("search");setTimeout(()=>$("#sq")?.focus(),20);}};
+    ocr:ocrDialog,compress:compressDialog,exportWord:exportWordDialog,exportPages:exportPagesDialog,exportImages:exportImagesDialog,savePassword:savePasswordDialog,batchSign:batchSignDialog,info:()=>openInfo('about'),updates:()=>{const M=openInfo('about');setTimeout(()=>{const b=M.$('#updNow');if(b){b.scrollIntoView({block:'center'});b.click();}},700);},tutorial:()=>openInfo('tutorial'),ideas:()=>openInfo('ideas'),zoomIn:()=>setZoom(S.zoom*1.2),zoomOut:()=>setZoom(S.zoom/1.2),fit:()=>fitWidth(),find:()=>{showSide("search");setTimeout(()=>$("#sq")?.focus(),20);}};
   (A[cmd]||(()=>{}))();};
 
 /* ================= helpers ================= */
@@ -344,6 +344,7 @@ prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>',
 fitw:'<path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
 side:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/>',
 newdoc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M13 12v6M10 15h6"/>',
+word:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M8.8 12.5l1.3 5 1.9-3.6 1.9 3.6 1.3-5"/>',
 pen:'<path d="M3 21c2.5-.5 4-2 5-4l9-9-3-3-9 9c-2 1-3.5 2.5-4 5z"/>',
 };
 const icon=(n,sw=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC[n]||''}</svg>`;
@@ -841,8 +842,8 @@ async function getPdfLines(i){
     const top=base-fh*asc,bot=base-fh*desc;
     if(cur&&Math.abs(base-cur.baseline)<Math.min(fh,cur.size)*.3&&x>=cur.x+cur.w-cur.size*.6&&x-(cur.x+cur.w)<cur.size*1.6){
       const gap=x-(cur.x+cur.w);if(gap>cur.size*.15&&!cur.str.endsWith(' ')&&!it.str.startsWith(' '))cur.str+=' ';
-      cur.str+=it.str;cur.parts.push({str:it.str,x,w});cur.w=Math.max(cur.w,x+w-cur.x);cur.top=Math.min(cur.top,top);cur.bot=Math.max(cur.bot,bot);if(fh>cur.size){cur.size=fh;cur.fontName=it.fontName;}
-    }else{cur={str:it.str,x,baseline:base,size:fh,w,top,bot,fontName:it.fontName,parts:[{str:it.str,x,w}]};lines.push(cur);}
+      cur.str+=it.str;cur.parts.push({str:it.str,x,w,fontName:it.fontName,size:fh});cur.w=Math.max(cur.w,x+w-cur.x);cur.top=Math.min(cur.top,top);cur.bot=Math.max(cur.bot,bot);if(fh>cur.size){cur.size=fh;cur.fontName=it.fontName;}
+    }else{cur={str:it.str,x,baseline:base,size:fh,w,top,bot,fontName:it.fontName,parts:[{str:it.str,x,w,fontName:it.fontName,size:fh}]};lines.push(cur);}
   }
   lines.forEach(l=>{l.str=l.str.replace(/\s+$/,'');l.h=l.bot-l.top;l.key=Math.round(l.x)+':'+Math.round(l.baseline);});
   textCache[ck]=lines.filter(l=>l.str);return textCache[ck];
@@ -1373,7 +1374,7 @@ function renderProps(){
     if(t==='highlight')h+=`<div class="pg">${colorRow('Color','hl',D.hl,true)}</div>`;
     if(['underline','strike'].includes(t))h+=`<div class="pg">${colorRow('Color','ul',D.ul,true)}</div>`;
     if(t==='note')h+=`<div class="pg">${colorRow('Color','noteColor',D.noteColor,true)}</div>`;
-    const d=curDoc();const pg=d.pages[S.curPage];if(pg){const[w,h2]=viewDims(pg);h+=`<div class="pg"><h4>Document</h4><div class="tip">${d.pages.length} page${d.pages.length>1?'s':''} · page ${S.curPage+1} is ${Math.round(w)}×${Math.round(h2)} pt (${(w/72*25.4).toFixed(0)}×${(h2/72*25.4).toFixed(0)} mm)</div></div><div class="pg"><h4>Tools</h4><div class="btnrow"><button class="mini" data-a="ocr">${icon('edittext')} Recognise text (OCR)…</button><button class="mini" data-a="exportpages">${icon('extract')} Export pages…</button><button class="mini" data-a="exportimg">${icon('image')} Export as images…</button><button class="mini" data-a="compress">Compress…</button><button class="mini" data-a="savepw">Save with password…</button><button class="mini" data-a="batch">${icon('sign')} Batch sign…</button></div></div>`;}
+    const d=curDoc();const pg=d.pages[S.curPage];if(pg){const[w,h2]=viewDims(pg);h+=`<div class="pg"><h4>Document</h4><div class="tip">${d.pages.length} page${d.pages.length>1?'s':''} · page ${S.curPage+1} is ${Math.round(w)}×${Math.round(h2)} pt (${(w/72*25.4).toFixed(0)}×${(h2/72*25.4).toFixed(0)} mm)</div></div><div class="pg"><h4>Tools</h4><div class="btnrow"><button class="mini" data-a="ocr">${icon('edittext')} Recognise text (OCR)…</button><button class="mini" data-a="exportword">${icon('word')} Export to Word…</button><button class="mini" data-a="exportpages">${icon('extract')} Export pages…</button><button class="mini" data-a="exportimg">${icon('image')} Export as images…</button><button class="mini" data-a="compress">Compress…</button><button class="mini" data-a="savepw">Save with password…</button><button class="mini" data-a="batch">${icon('sign')} Batch sign…</button></div></div>`;}
     h+=`<div class="pg tip"><b>Shortcuts</b><br><span class="kbd">V</span> select · <span class="kbd">E</span> edit text · <span class="kbd">T</span> add text · <span class="kbd">C</span> copy element · <span class="kbd">S</span> sign · <span class="kbd">D</span> draw · <span class="kbd">X</span> erase · <span class="kbd">Ctrl</span>+<span class="kbd">Z</span> undo · <span class="kbd">Ctrl</span>+<span class="kbd">C</span>/<span class="kbd">V</span> copy/paste · <span class="kbd">Del</span> delete · arrows nudge</div>`;
   }
   P.innerHTML=h;
@@ -1405,6 +1406,7 @@ function setupProps(){
       case 'rmbg':if(o)imageRemoveBg(o);break;
       case 'rmlines':if(o)imageRemoveLines(o);break;
       case 'ocr':ocrDialog();break;
+      case 'exportword':exportWordDialog();break;
       case 'exportpages':exportPagesDialog();break;
       case 'exportimg':exportImagesDialog();break;
       case 'savepw':savePasswordDialog();break;
@@ -1771,7 +1773,7 @@ async function ocrPage(i){
   const d=curDoc(),pg=d.pages[i];const[w,h]=viewDims(pg);const sc=Math.min(3,5200/Math.max(w,h));
   const c=await captureRegion(i,{x:0,y:0,w,h},sc,!pg.srcId);const r=await nativeCall({cmd:'ocr',data:await blobB64(await blobOf(c,'image/jpeg',.93))});
   const real=await getPdfLines(i);const inter=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
-  return((r&&r.lines)||[]).filter(l=>l.text&&l.text.trim()&&l.conf>=.3).map(l=>({str:l.text.trim(),x:l.x*w,y:(1-l.y-l.h)*h,w:l.w*w,h:l.h*h}))
+  return((r&&r.lines)||[]).filter(l=>l.text&&l.text.trim()&&l.conf>=.3).map(l=>({str:l.text.trim(),x:l.x*w,y:(1-l.y-l.h)*h,w:l.w*w,h:l.h*h,conf:Math.round(l.conf*100)/100}))
     .filter(l=>l.w>1&&l.h>1&&!real.some(t=>inter({x:t.x,y:t.top,w:t.w,h:t.h},l)>.4*l.w*l.h));   // skip what is already real text
 }
 function ocrDialog(){
@@ -2098,6 +2100,985 @@ function exportImagesDialog(){
     toast(errs.length?`Exported ${done} of ${list.length} — ${errs[0]}`:`Exported ${done} picture${done>1?'s':''}`,5000);if(NATIVE&&last)nativeCall({cmd:'reveal',path:last});
   });
 }
+/* ================= Word (.docx) export ================= */
+const CRC32=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0;}
+  return u8=>{let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=t[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};})();
+async function zipDeflate(u8){
+  if(typeof CompressionStream==='undefined'||u8.length<128)return null;
+  try{const cs=new CompressionStream('deflate-raw'),w=cs.writable.getWriter();w.write(u8);w.close();
+    const b=new Uint8Array(await new Response(cs.readable).arrayBuffer());return b.length<u8.length?b:null;}catch(e){return null;}
+}
+async function makeZip(entries){
+  const enc=new TextEncoder(),now=new Date();
+  const dosT=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|((now.getSeconds()>>1)&31);
+  const dosD=(((Math.max(1980,now.getFullYear())-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|(now.getDate()&31);
+  const items=[];let off=0,cdLen=0;
+  for(const e of entries){
+    const nb=enc.encode(e.name),raw=typeof e.data==='string'?enc.encode(e.data):e.data;
+    const crc=CRC32(raw),comp=e.store?null:await zipDeflate(raw),method=comp?8:0,body=comp||raw;
+    const lh=new Uint8Array(30+nb.length),lv=new DataView(lh.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,method,true);
+    lv.setUint16(10,dosT,true);lv.setUint16(12,dosD,true);lv.setUint32(14,crc,true);lv.setUint32(18,body.length,true);
+    lv.setUint32(22,raw.length,true);lv.setUint16(26,nb.length,true);lh.set(nb,30);
+    const ch=new Uint8Array(46+nb.length),cv=new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,method,true);
+    cv.setUint16(12,dosT,true);cv.setUint16(14,dosD,true);cv.setUint32(16,crc,true);cv.setUint32(20,body.length,true);
+    cv.setUint32(24,raw.length,true);cv.setUint16(28,nb.length,true);cv.setUint32(42,off,true);ch.set(nb,46);
+    items.push({lh,body,ch});off+=lh.length+body.length;cdLen+=ch.length;
+  }
+  const eocd=new Uint8Array(22),ev=new DataView(eocd.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,items.length,true);ev.setUint16(10,items.length,true);
+  ev.setUint32(12,cdLen,true);ev.setUint32(16,off,true);
+  const out=new Uint8Array(off+cdLen+22);let p=0;
+  for(const it of items){out.set(it.lh,p);p+=it.lh.length;out.set(it.body,p);p+=it.body.length;}
+  for(const it of items){out.set(it.ch,p);p+=it.ch.length;}
+  out.set(eocd,p);return out;
+}
+const xmlClean=s=>String(s??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g,'');
+const xmlEsc=s=>xmlClean(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function docxFontName(raw,generic='sans-serif'){
+  let f=String(raw||'').replace(/^[A-Z]{6}\+/,'').replace(/^L:/,'').trim();
+  const map={'TeX Gyre Bonum':'Bookman Old Style','TeX Gyre Schola':'Century Schoolbook','TeX Gyre Pagella':'Palatino',
+    Carlito:'Calibri',Caladea:'Cambria',Tinos:'Times New Roman',Arimo:'Arial',Cousine:'Courier New',Times:'Times New Roman',Courier:'Courier New'};
+  if(map[f])return map[f];
+  f=f.split(/[-,_]/)[0].replace(/(PSMT|PS|MT|Std|Pro|LT|Regular|Roman|Bold|Italic|Oblique|Medium|Light|Semibold|Demi)$/i,'').replace(/([a-z])([A-Z])/g,'$1 $2').trim();
+  if(map[f])return map[f];
+  if(!f||/^(F\d+|TT\d+|C\d+|T\d+|CIDFont.*|g_d\d+.*|__detected)$/i.test(f))return generic==='monospace'?'Courier New':generic==='serif'?'Times New Roman':'Helvetica';
+  if(/^times(\s*roman)?$/i.test(f))return'Times New Roman';
+  if(/^courier$/i.test(f))return'Courier New';
+  if(/^bookman/i.test(f))return'Bookman Old Style';
+  if(/^palatino/i.test(f))return'Palatino';
+  if(/century\s*school/i.test(f))return'Century Schoolbook';
+  return f;
+}
+function objDocxFont(o){
+  if(o.font==='__detected'&&o.detected){const d=o.detected;const pick=(o.matchPinned&&o.matchFont)||d.exact||d.web||o.matchFont||d.label;return docxFontName(pick,d.generic);}
+  if(o.font&&o.font.startsWith('L:'))return docxFontName(o.font.slice(2));
+  const F=FONTS[o.font];if(F?.std==='Times')return'Times New Roman';if(F?.std==='Courier')return'Courier New';if(F?.std==='Helvetica')return'Helvetica';
+  return docxFontName(o.font||'Helvetica');
+}
+function samplePageBg(im,W,H){
+  if(!im)return[255,255,255];
+  const d=im.data,rs=[],gs=[],bs=[],sx=Math.max(4,Math.floor(W/24)),sy=Math.max(4,Math.floor(H/32));
+  for(let y=2;y<H;y+=sy)for(let x=2;x<W;x+=sx){const o=(y*W+x)*4;rs.push(d[o]);gs.push(d[o+1]);bs.push(d[o+2]);}
+  const q75=a=>{if(!a.length)return 255;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(s.length*.75))];};
+  return[q75(rs),q75(gs),q75(bs)];
+}
+function colorContrastOk(rgb,pageBg){
+  const[r,g,b]=rgb,[pr,pg,pb]=pageBg||[255,255,255];
+  const luma=.299*r+.587*g+.114*b;
+  if(luma>175)return false;
+  if(Math.hypot(255-r,255-g,255-b)<105)return false;
+  if(Math.hypot(pr-r,pg-g,pb-b)<95)return false;
+  return true;
+}
+function sampleBoxInk(im,W,H,sc,b,pageBg,isOcr=false){
+  if(!im)return null;
+  const x0=clamp(Math.floor(b.x*sc),0,W-1),y0=clamp(Math.floor(b.y*sc),0,H-1);
+  const x1=clamp(Math.ceil((b.x+b.w)*sc),x0+1,W),y1=clamp(Math.ceil((b.y+b.h)*sc),y0+1,H);
+  const d=im.data,[pr,pg,pb]=pageBg||[255,255,255],bgL=.299*pr+.587*pg+.114*pb;
+  const step=Math.max(1,Math.floor(Math.sqrt((x1-x0)*(y1-y0)/700))),arr=[];
+  for(let y=y0;y<y1;y+=step)for(let x=x0;x<x1;x+=step){
+    const o=(y*W+x)*4,r=d[o],g=d[o+1],bl=d[o+2],lum=.299*r+.587*g+.114*bl;
+    if(lum>Math.min(185,bgL-32))continue;
+    const score=(255-lum)*1.4+Math.hypot(r-pr,g-pg,bl-pb);
+    arr.push([score,r,g,bl]);
+  }
+  if(arr.length<2)return null;arr.sort((a,c)=>c[0]-a[0]);
+  const top=arr.slice(0,Math.max(2,Math.min(24,Math.ceil(arr.length*.12))));
+  const r=median(top.map(t=>t[1])),g=median(top.map(t=>t[2])),bl=median(top.map(t=>t[3]));
+  if(!colorContrastOk([r,g,bl],pageBg))return null;
+  const mx=Math.max(r,g,bl),mn=Math.min(r,g,bl);
+  if(mx<(isOcr?108:82)&&mx-mn<28)return'#000000';
+  return rgb2hex(r,g,bl);
+}
+function stripHorizRules(c){
+  const w=c.width,h=c.height;if(w<44||h<8)return c;
+  const g=c.getContext('2d',{willReadFrequently:true}),im=g.getImageData(0,0,w,h),d=im.data,minRun=Math.max(40,Math.round(w*.62));
+  for(let y=0;y<h;y++){
+    let run=0,hit=false;
+    for(let x=0;x<w;x++){if(d[(y*w+x)*4]<180){if(++run>=minRun){hit=true;break;}}else run=0;}
+    if(hit)for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let x=0;x<w;x++){const p=(yy*w+x)*4;d[p]=d[p+1]=d[p+2]=255;}
+  }
+  g.putImageData(im,0,0);return c;
+}
+function isNoiseOcrLine(o,medH,vw){
+  const s=String(o.str||'').trim();if(!s||!/[A-Za-zÀ-ÿ0-9]/.test(s))return true;
+  if(/^[*#~^|\\<>+=@%]/.test(s))return true;
+  const centered=Math.abs((o.x+o.w/2)-vw/2)<=Math.max(22,vw*.04);
+  if(o.h>medH*1.72&&!(centered&&/^[A-ZÀ-ÿ0-9 .,:;()\/&'-]+$/i.test(s)))return true;
+  // Materai / barcode / stamp alphanumeric serials (mixed letters+digits >=8 chars without / or - separators)
+  if(s.split(/\s+/).some(w=>/^[A-Z0-9]{8,}$/i.test(w)&&/[A-Z]/i.test(w)&&/[0-9]/.test(w)))return true;
+  if(s.replace(/[A-Za-zÀ-ÿ0-9\s.,:;()\/&'"%-]/g,'').length>s.length*.25)return true;
+  // Short isolated uppercase arc/stamp fragments (e.g. "TUE") that aren't valid short words or list markers
+  if(s.length<=4&&!/\s/.test(s)&&!/[a-z]/.test(s)&&!/^\(?([0-9]{1,3}|[IVXLCDM]{1,5})[.)]?$/.test(s)&&!/^(DAN|DI|KE|DARI|PADA|OLEH|YANG|HAL|BAB|AYAT|PASAL|NO|TGL|NIP|NIK|FAX|WEB|BALI|KOTA|KAB|PT|CV|UD|TBK|MEMO)$/i.test(s))return true;
+  if((o.conf??1)<.45&&(s.length<=12||!/[a-z]{4}/.test(s)))return true;
+  return false;
+}
+async function extractScanPictures(pg,vw,vh,pageCv,pageIm,sc,pageBg,cleanOcr,buildPngs,pi){
+  const W=pageCv.width,H=pageCv.height,d=pageIm.data,[pbr,pbg,pbb]=pageBg,edgePx=Math.max(8,Math.round(14*sc));
+  const isKeepLine=o=>o.str.length>=18&&(/\b(Dr|Drs|Ir|Prof|NIP|Direktur|Ketua|Rektor|Kepala)\b/i.test(o.str)||(o.str.match(/[a-z]{3,}/g)||[]).length>=3);
+  // 1. Tilt-tolerant straight dark grey rule detection (±1px perpendicular band, <=3px micro-gap) + ±2px rule mask
+  const rulePx=new Uint8Array(W*H),minH=Math.max(36,Math.round(40*sc)),minV=Math.max(24,Math.round(28*sc));
+  const isDarkGrey=p=>{const r=d[p],g=d[p+1],b=d[p+2];return Math.max(r,g,b)-Math.min(r,g,b)<28&&Math.hypot(r-pbr,g-pbg,b-pbb)>36;};
+  const hSegs=[],vSegs=[];
+  for(let y=edgePx;y<H-edgePx;y++){
+    let s=-1,last=-1,gap=99;
+    const flushH=()=>{if(s>=0&&last-s+1>=minH){
+      for(let yy=Math.max(0,y-2);yy<=Math.min(H-1,y+2);yy++)for(let xx=s;xx<=last;xx++)rulePx[yy*W+xx]=1;
+      const pr=hSegs[hSegs.length-1];
+      if(pr&&y<=pr.y1+4&&Math.min(pr.x1,last)-Math.max(pr.x0,s)>Math.min(pr.x1-pr.x0,last-s)*.5){pr.y1=y;pr.x0=Math.min(pr.x0,s);pr.x1=Math.max(pr.x1,last);}
+      else hSegs.push({y0:y,y1:y,x0:s,x1:last});
+    }s=-1;last=-1;gap=99;};
+    for(let x=edgePx;x<W-edgePx;x++){
+      const hit=(y>0&&isDarkGrey(((y-1)*W+x)*4))||isDarkGrey((y*W+x)*4)||(y+1<H&&isDarkGrey(((y+1)*W+x)*4));
+      if(hit){if(s<0)s=x;last=x;gap=0;}else if(s>=0&&++gap>3)flushH();
+    }
+    flushH();
+  }
+  for(let x=edgePx;x<W-edgePx;x++){
+    let s=-1,last=-1,gap=99;
+    const flushV=()=>{if(s>=0&&last-s+1>=minV){
+      for(let yy=s;yy<=last;yy++)for(let xx=Math.max(0,x-2);xx<=Math.min(W-1,x+2);xx++)rulePx[yy*W+xx]=1;
+      const pr=vSegs[vSegs.length-1];
+      if(pr&&x<=pr.x1+4&&Math.min(pr.y1,last)-Math.max(pr.y0,s)>Math.min(pr.y1-pr.y0,last-s)*.5){pr.x1=x;pr.y0=Math.min(pr.y0,s);pr.y1=Math.max(pr.y1,last);}
+      else vSegs.push({x0:x,x1:x,y0:s,y1:last});
+    }s=-1;last=-1;gap=99;};
+    for(let y=edgePx;y<H-edgePx;y++){
+      const hit=(x>0&&isDarkGrey((y*W+x-1)*4))||isDarkGrey((y*W+x)*4)||(x+1<W&&isDarkGrey((y*W+x+1)*4));
+      if(hit){if(s<0)s=y;last=y;gap=0;}else if(s>=0&&++gap>3)flushV();
+    }
+    flushV();
+  }
+  hSegs.forEach(h=>{h.y=(h.y0+h.y1)/2;});vSegs.forEach(v=>{v.x=(v.x0+v.x1)/2;});
+  const nearRule=(x,y)=>rulePx[y*W+x]||rulePx[Math.max(0,y-2)*W+x]||rulePx[Math.min(H-1,y+2)*W+x]||rulePx[y*W+Math.max(0,x-2)]||rulePx[y*W+Math.min(W-1,x+2)];
+  const inOcrList=(x,y,list)=>{const xp=x/sc,yp=y/sc;for(let i=0;i<list.length;i++){const o=list[i];if(xp>=o.x-1.5&&xp<=o.x+o.w+1.5&&yp>=o.y-1&&yp<=o.y+o.h+1)return true;}return false;};
+  // 2. Closed rule boxes (paraf / initial / stamp boxes): if a closed box contains handwriting or non-OCR ink, export the WHOLE box as one picture
+  const candBoxes=[];
+  const cTol=Math.max(6,Math.round(7*sc));
+  for(let i=0;i<hSegs.length;i++)for(let j=i+1;j<hSegs.length;j++){
+    const ht=hSegs[i],hb=hSegs[j],dh=(hb.y-ht.y)/sc;
+    if(dh<22||dh>vh*.45)continue;
+    const ix0=Math.max(ht.x0,hb.x0),ix1=Math.min(ht.x1,hb.x1),dw=(ix1-ix0)/sc;
+    if(dw<45||dw>vw*.85)continue;
+    const vls=vSegs.filter(v=>Math.abs(v.x-ix0)<=cTol&&v.y0<=ht.y+cTol&&v.y1>=hb.y-cTol);
+    const vrs=vSegs.filter(v=>Math.abs(v.x-ix1)<=cTol&&v.y0<=ht.y+cTol&&v.y1>=hb.y-cTol);
+    if(!vls.length||!vrs.length)continue;
+    const vl=vls.reduce((a,b)=>a.x<b.x?a:b),vr=vrs.reduce((a,b)=>a.x>b.x?a:b);
+    if((vr.x-vl.x)/sc<45)continue;
+    candBoxes.push({x0:Math.min(ht.x0,hb.x0,vl.x0),y0:Math.min(ht.y0,vl.y0,vr.y0),x1:Math.max(ht.x1,hb.x1,vr.x1),y1:Math.max(hb.y1,vl.y1,vr.y1)});
+  }
+  candBoxes.sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0));
+  const outerBoxes=[];
+  for(const cb of candBoxes){
+    const ca=Math.max(1,(cb.x1-cb.x0)*(cb.y1-cb.y0));
+    if(outerBoxes.some(ob=>{const oa=Math.max(1,(ob.x1-ob.x0)*(ob.y1-ob.y0));
+      return Math.max(0,Math.min(cb.x1,ob.x1)-Math.max(cb.x0,ob.x0))*Math.max(0,Math.min(cb.y1,ob.y1)-Math.max(cb.y0,ob.y0))>Math.min(ca,oa)*.3;}))continue;
+    outerBoxes.push(cb);
+  }
+  const cellPt=3,cw=Math.ceil(vw/cellPt),ch=Math.ceil(vh/cellPt),edgeC=Math.ceil(14/cellPt);
+  const vis=new Uint8Array(cw*ch),regions=[],images=[];
+  for(const cb of outerBoxes){
+    const boxOcr=cleanOcr.filter(o=>o.x*sc<cb.x1&&(o.x+o.w)*sc>cb.x0&&o.y*sc<cb.y1&&(o.y+o.h)*sc>cb.y0);
+    let extraInk=0;
+    for(let y=cb.y0+3;y<cb.y1-3;y++)for(let x=cb.x0+3;x<cb.x1-3;x++){
+      if(nearRule(x,y)||inOcrList(x,y,boxOcr))continue;
+      const p=(y*W+x)*4;if(Math.hypot(d[p]-pbr,d[p+1]-pbg,d[p+2]-pbb)>42)extraInk++;
+    }
+    if(extraInk<Math.max(40,Math.round(18*sc*sc)))continue;
+    // Include handwriting loops protruding slightly past the box border without absorbing outside OCR lines
+    const outOcr=cleanOcr.filter(o=>!boxOcr.includes(o)),ext=Math.round(9*sc);
+    let ex0=cb.x0,ey0=cb.y0,ex1=cb.x1,ey1=cb.y1;
+    for(let y=Math.max(edgePx,cb.y0-ext);y<=Math.min(H-edgePx-1,cb.y1+ext);y++){
+      for(let x=Math.max(edgePx,cb.x0-ext);x<=Math.min(W-edgePx-1,cb.x1+ext);x++){
+        if(x>=cb.x0&&x<=cb.x1&&y>=cb.y0&&y<=cb.y1)continue;
+        if(inOcrList(x,y,outOcr))continue;
+        const p=(y*W+x)*4;if(Math.hypot(d[p]-pbr,d[p+1]-pbg,d[p+2]-pbb)>42){if(x<ex0)ex0=x;if(x>ex1)ex1=x;if(y<ey0)ey0=y;if(y>ey1)ey1=y;}
+      }
+    }
+    const rx=ex0/sc,ry=ey0/sc,rw=(ex1-ex0+1)/sc,rh=(ey1-ey0+1)/sc;
+    regions.push({x:rx,y:ry,w:rw,h:rh,colCells:0,closedBox:true});
+    const gx0=clamp(Math.floor((rx-4)/cellPt),0,cw-1),gx1=clamp(Math.ceil((rx+rw+4)/cellPt),0,cw);
+    const gy0=clamp(Math.floor((ry-4)/cellPt),0,ch-1),gy1=clamp(Math.ceil((ry+rh+4)/cellPt),0,ch);
+    for(let cy=gy0;cy<gy1;cy++)for(let cx=gx0;cx<gx1;cx++)vis[cy*cw+cx]=1;
+  }
+  // 3. Free-form pictures (logos, round stamps, materai, unboxed signatures)
+  const inkCell=new Uint8Array(cw*ch),colCell=new Uint8Array(cw*ch);
+  for(let cy=edgeC;cy<ch-edgeC;cy++){
+    const py0=Math.floor(cy*cellPt*sc),py1=Math.min(H,Math.ceil((cy+1)*cellPt*sc));
+    for(let cx=edgeC;cx<cw-edgeC;cx++){
+      const px0=Math.floor(cx*cellPt*sc),px1=Math.min(W,Math.ceil((cx+1)*cellPt*sc));
+      let inkN=0,colN=0,tot=0;
+      for(let y=py0;y<py1;y++)for(let x=px0;x<px1;x++){
+        tot++;if(rulePx[y*W+x])continue;
+        const p=(y*W+x)*4,r=d[p],g=d[p+1],b=d[p+2],dist=Math.hypot(r-pbr,g-pbg,b-pbb),sat=Math.max(r,g,b)-Math.min(r,g,b);
+        if(dist>36){inkN++;if(sat>26)colN++;}
+      }
+      if(tot&&inkN/tot>.07){const k=cy*cw+cx;inkCell[k]=1;if(colN/Math.max(1,inkN)>.20)colCell[k]=1;}
+    }
+  }
+  const textMask=new Uint8Array(cw*ch);
+  for(const o of cleanOcr){
+    const x0=clamp(Math.floor((o.x-2)/cellPt),0,cw-1),x1=clamp(Math.ceil((o.x+o.w+2)/cellPt),0,cw);
+    const y0=clamp(Math.floor((o.y-1)/cellPt),0,ch-1),y1=clamp(Math.ceil((o.y+o.h+1)/cellPt),0,ch);
+    for(let cy=y0;cy<y1;cy++)for(let cx=x0;cx<x1;cx++)if(!colCell[cy*cw+cx])textMask[cy*cw+cx]=1;
+  }
+  for(let sy=edgeC;sy<ch-edgeC;sy++)for(let sx=edgeC;sx<cw-edgeC;sx++){
+    const sk=sy*cw+sx;if(!inkCell[sk]||textMask[sk]||vis[sk])continue;
+    const q=[sk];vis[sk]=1;let x0=sx,x1=sx,y0=sy,y1=sy,cells=0,colCells=0;
+    while(q.length){
+      const k=q.pop(),cy=Math.floor(k/cw),cx=k%cw;cells++;if(colCell[k])colCells++;
+      if(cx<x0)x0=cx;if(cx>x1)x1=cx;if(cy<y0)y0=cy;if(cy>y1)y1=cy;
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+        const ny=cy+dy,nx=cx+dx;if(ny>=edgeC&&ny<ch-edgeC&&nx>=edgeC&&nx<cw-edgeC){const nk=ny*cw+nx;if(inkCell[nk]&&!textMask[nk]&&!vis[nk]){vis[nk]=1;q.push(nk);}}
+      }
+    }
+    let bx=x0*cellPt,by=y0*cellPt,bw=(x1-x0+1)*cellPt,bh=(y1-y0+1)*cellPt;
+    if(bw*bh>=vw*vh*.55||bw>=vw*.88||bh>=vh*.88)continue;
+    const ocrInside=cleanOcr.filter(o=>Math.max(0,Math.min(bx+bw,o.x+o.w)-Math.max(bx,o.x))*Math.max(0,Math.min(by+bh,o.y+o.h)-Math.max(by,o.y))>o.w*o.h*.5).length;
+    const isColGraphic=colCells>=14&&bw>=20&&bh>=20&&cells>=16;
+    let isBwGraphic=colCells<14&&bw>=34&&bh>=22&&bw*bh>=950&&cells>=26&&ocrInside<=1;
+    if(isBwGraphic){
+      // Reject any B&W blob composed merely of residual rule fragments + clipped OCR letters
+      const px0=clamp(Math.floor(bx*sc),0,W-1),px1=clamp(Math.ceil((bx+bw)*sc),0,W);
+      const py0=clamp(Math.floor(by*sc),0,H-1),py1=clamp(Math.ceil((by+bh)*sc),0,H);
+      const nearOcr=cleanOcr.filter(o=>o.x<bx+bw+2&&o.x+o.w>bx-2&&o.y<by+bh+2&&o.y+o.h>by-2);
+      let freeInk=0,fx0=W,fx1=0,fy0=H,fy1=0;
+      for(let y=py0;y<py1;y++)for(let x=px0;x<px1;x++){
+        if(nearRule(x,y)||inOcrList(x,y,nearOcr))continue;
+        const p=(y*W+x)*4;if(Math.hypot(d[p]-pbr,d[p+1]-pbg,d[p+2]-pbb)>42){freeInk++;if(x<fx0)fx0=x;if(x>fx1)fx1=x;if(y<fy0)fy0=y;if(y>fy1)fy1=y;}
+      }
+      if(freeInk<Math.max(70,Math.round(30*sc*sc))||fx1-fx0<16*sc||fy1-fy0<12*sc)isBwGraphic=false;
+    }
+    if(!isColGraphic&&!isBwGraphic)continue;
+    // Expand region to include any non-prose printed text inside/on the edge of the picture (e.g. stamp/materai text) so it is never cropped
+    let rx0=bx,ry0=by,rx1=bx+bw,ry1=by+bh;
+    for(const o of cleanOcr){
+      if(isKeepLine(o))continue;
+      const oa=Math.max(1,o.w*o.h);
+      if(Math.max(0,Math.min(rx1,o.x+o.w)-Math.max(rx0,o.x))*Math.max(0,Math.min(ry1,o.y+o.h)-Math.max(ry0,o.y))>oa*.2){
+        rx0=Math.min(rx0,o.x);ry0=Math.min(ry0,o.y);rx1=Math.max(rx1,o.x+o.w);ry1=Math.max(ry1,o.y+o.h);
+      }
+    }
+    regions.push({x:rx0,y:ry0,w:rx1-rx0,h:ry1-ry0,colCells,closedBox:false});
+  }
+  if(buildPngs&&regions.length){
+    const ovArea=(o,rg)=>Math.max(0,Math.min(o.x+o.w,rg.x+rg.w)-Math.max(o.x,rg.x))*Math.max(0,Math.min(o.y+o.h,rg.y+rg.h)-Math.max(o.y,rg.y));
+    const keptOcr=cleanOcr.filter(o=>{
+      const oa=Math.max(1,o.w*o.h);
+      if(regions.some(rg=>rg.closedBox&&ovArea(o,rg)>oa*.35))return false;
+      if(isKeepLine(o))return true;
+      return !regions.some(rg=>!rg.closedBox&&ovArea(o,rg)>oa*.5);
+    });
+    for(const rg of regions){
+      const pad=rg.closedBox?2:3,rx=clamp(rg.x-pad,10,vw-12),ry=clamp(rg.y-pad,10,vh-12);
+      const rw=clamp(rg.w+pad*2,4,vw-10-rx),rh=clamp(rg.h+pad*2,4,vh-10-ry);
+      // Crop from a fresh near-native-resolution render (~300 dpi) so fine/pale print inside stamps and materai is not lost to downsampling
+      const hs=pi!=null?Math.min(4.2,2600/Math.max(rw,rh)):sc;
+      let c;
+      if(pi!=null)c=await captureRegion(pi,{x:rx,y:ry,w:rw,h:rh},hs,false);
+      else{const px0=clamp(Math.floor(rx*sc),0,W-1),py0=clamp(Math.floor(ry*sc),0,H-1);
+        c=document.createElement('canvas');c.width=clamp(Math.ceil(rw*sc),1,W-px0);c.height=clamp(Math.ceil(rh*sc),1,H-py0);
+        c.getContext('2d').drawImage(pageCv,px0,py0,c.width,c.height,0,0,c.width,c.height);}
+      const cwPx=c.width,chPx=c.height;
+      const g=c.getContext('2d',{willReadFrequently:true});
+      const cim=g.getImageData(0,0,cwPx,chPx),cd=cim.data;
+      if(!rg.closedBox){
+        // Remove dark neutral ink of neighbouring accepted OCR text lines from picture edges, inpainting where letters cross a coloured stamp
+        for(const o of keptOcr){
+          const midY=o.y+o.h/2;if(midY>=rg.y+12&&midY<=rg.y+rg.h-12)continue;
+          const ox0=clamp(Math.floor((o.x-rx-1.5)*hs),0,cwPx),ox1=clamp(Math.ceil((o.x+o.w-rx+1.5)*hs),0,cwPx);
+          const oy0=clamp(Math.floor((o.y-ry-2.5)*hs),0,chPx),oy1=clamp(Math.ceil((o.y+o.h-ry+2.5)*hs),0,chPx);
+          if(ox1<=ox0||oy1<=oy0)continue;
+          const bw0=ox1-ox0,bh0=oy1-oy0,tMask=new Uint8Array(bw0*bh0);
+          for(let y=oy0;y<oy1;y++)for(let x=ox0;x<ox1;x++){
+            const p=(y*cwPx+x)*4,r=cd[p],gr=cd[p+1],b=cd[p+2],sat=Math.max(r,gr,b)-Math.min(r,gr,b),luma=.299*r+.587*gr+.114*b;
+            if(sat<38||(luma<142&&sat<58))tMask[(y-oy0)*bw0+(x-ox0)]=1;
+          }
+          for(let y=oy0;y<oy1;y++)for(let x=ox0;x<ox1;x++){
+            if(!tMask[(y-oy0)*bw0+(x-ox0)])continue;
+            const p=(y*cwPx+x)*4;let sr=0,sg=0,sb=0,sn=0;
+            for(let dy=-4;dy<=4;dy+=2)for(let dx=-4;dx<=4;dx+=2){
+              const ny=y+dy,nx=x+dx;if(ny<0||ny>=chPx||nx<0||nx>=cwPx)continue;
+              if(ny>=oy0&&ny<oy1&&nx>=ox0&&nx<ox1&&tMask[(ny-oy0)*bw0+(nx-ox0)])continue;
+              const np=(ny*cwPx+nx)*4;if(cd[np+3]===0)continue;
+              const nr=cd[np],ng=cd[np+1],nb=cd[np+2];
+              if(Math.max(nr,ng,nb)-Math.min(nr,ng,nb)>=36&&Math.hypot(nr-pbr,ng-pbg,nb-pbb)>26){sr+=nr;sg+=ng;sb+=nb;sn++;}
+            }
+            if(sn>=2){cd[p]=Math.round(sr/sn);cd[p+1]=Math.round(sg/sn);cd[p+2]=Math.round(sb/sn);}
+            else cd[p+3]=0;
+          }
+        }
+      }
+      // Make neutral scanned paper transparent while keeping warm/coloured stamp and materai interiors opaque
+      for(let k=0;k<cwPx*chPx;k++){
+        const p=k*4;if(cd[p+3]===0)continue;
+        const r=cd[p],gr=cd[p+1],b=cd[p+2],dist=Math.hypot(r-pbr,gr-pbg,b-pbb),sat=Math.max(r,gr,b)-Math.min(r,gr,b);
+        if(dist<20&&sat<14)cd[p+3]=0;
+        else if(dist<36&&sat<15)cd[p+3]=Math.round(clamp((dist-20)/16,0,1)*255);
+      }
+      g.putImageData(cim,0,0);
+      const tr=trimCanvas(c,2);if(tr.empty)continue;
+      const tx=rx+tr.x/hs,ty=ry+tr.y/hs,tw=tr.canvas.width/hs,th=tr.canvas.height/hs;
+      if(tw<12||th<12)continue;
+      images.push({x:tx,y:ty,w:tw,h:th,midY:ty+th/2,bytes:await canvasPng(tr.canvas),ext:'png',closedBox:!!rg.closedBox});
+    }
+  }
+  return{regions,images};
+}
+async function pageDocxImages(d,pi,pg,hasText){
+  const[vw,vh]=viewDims(pg),area=vw*vh,out=[];
+  if(!hasText){
+    const sc=Math.min(150/72,3000/Math.max(vw,vh)),c=await captureRegion(pi,{x:0,y:0,w:vw,h:vh},sc,true);
+    const jpg=new Uint8Array(await(await blobOf(c,'image/jpeg',.88)).arrayBuffer());
+    return[{x:0,y:0,w:vw,h:vh,midY:vh/2,bytes:jpg,ext:'jpg',fullScan:true}];
+  }
+  if(pg.srcId){
+    const allEls=await pageElements(pg),bs=(await elemViewBoxes(pi)).filter(b=>b.kind==='image'&&!b.hidden&&b.w>=8&&b.h>=8&&b.w*b.h>=90&&b.w*b.h<area*.62&&!(b.w>vw*.85&&b.h>vh*.85));
+    const used=new Uint8Array(bs.length),groups=[];
+    const isCornerBleed=b=>(b.x<=4||b.y<=4||b.x+b.w>=vw-4||b.y+b.h>=vh-4)&&b.w*b.h>8000;
+    const hit=(p,q)=>{if(isCornerBleed(p)!==isCornerBleed(q)&&(!p.ref||p.ref!==q.ref))return false;
+      const ix=Math.min(p.x+p.w,q.x+q.w)-Math.max(p.x,q.x),iy=Math.min(p.y+p.h,q.y+q.h)-Math.max(p.y,q.y);
+      if(ix>2&&iy>2)return true;
+      return !!(p.ref&&p.ref===q.ref&&p.x<q.x+q.w+24&&q.x<p.x+p.w+24&&p.y<q.y+q.h+24&&q.y<p.y+p.h+24);};
+    for(let i=0;i<bs.length;i++){if(used[i])continue;const g=[bs[i]];used[i]=1;
+      for(let k=0;k<g.length;k++)for(let j=0;j<bs.length;j++)if(!used[j]&&hit(g[k],bs[j])){used[j]=1;g.push(bs[j]);}
+      const x=Math.min(...g.map(b=>b.x)),y=Math.min(...g.map(b=>b.y));
+      const w=Math.max(1,Math.max(...g.map(b=>b.x+b.w))-x),h=Math.max(1,Math.max(...g.map(b=>b.y+b.h))-y);
+      groups.push({keys:new Set(g.map(b=>b.key)),x,y,w,h});}
+    if(groups.length){
+      const p1=await getPdfPage(pg),vp1=p1.getViewport({scale:1,rotation:totalRot(pg)}),A=vp1.convertToPdfPoint(-20,-20),B=vp1.convertToPdfPoint(vw+20,vh+20);
+      const hideAll=[{key:'__alltext',r:{x0:Math.min(A[0],B[0]),y0:Math.min(A[1],B[1]),x1:Math.max(A[0],B[0]),y1:Math.max(A[1],B[1])}}];
+      for(const g of groups){
+        try{
+          const ee={...(pg.elemEdits||{})};for(const e of allEls)if(!g.keys.has(e.key))ee[e.key]={del:true};
+          const rp=(await derivedPage({...pg,hidden:hideAll,elemEdits:ee})).page,sc=Math.min(3.5,2600/Math.max(g.w,g.h));
+          const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(g.w*sc));c.height=Math.max(1,Math.ceil(g.h*sc));
+          await rp.render({canvasContext:c.getContext('2d'),viewport:rp.getViewport({scale:sc,rotation:totalRot(pg),offsetX:-g.x*sc,offsetY:-g.y*sc}),background:'rgba(0,0,0,0)'}).promise;
+          const tr=trimCanvas(c,2);if(tr.empty)continue;
+          const tx=g.x+tr.x/sc,ty=g.y+tr.y/sc,tw=tr.canvas.width/sc,th=tr.canvas.height/sc;
+          if(tw<6||th<6)continue;
+          out.push({x:tx,y:ty,w:tw,h:th,midY:ty+th/2,bytes:await canvasPng(tr.canvas),ext:'png'});
+        }catch(e){console.warn('docx pdf image skipped',e);}
+      }
+    }
+  }
+  for(const o of pg.objects){
+    if(o.auto||!['image','glyphtext','ink'].includes(o.type))continue;
+    try{const sc=3,{c,b}=await rasterObj(o,sc),tr=trimCanvas(c,2);if(tr.empty)continue;
+      const tx=b.x+tr.x/sc,ty=b.y+tr.y/sc,tw=tr.canvas.width/sc,th=tr.canvas.height/sc;
+      out.push({x:tx,y:ty,w:tw,h:th,midY:ty+th/2,bytes:await canvasPng(tr.canvas),ext:'png'});}catch(e){console.warn('docx obj image skipped',e);}
+  }
+  out.sort((a,b)=>Math.abs(a.midY-b.midY)<Math.min(a.h,b.h)*.45?a.x-b.x:a.midY-b.midY);
+  return out;
+}
+function docxPicGraphic(rId,num,cx,cy){
+  return`<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${num}" name="Picture ${num}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+}
+function docxDrawingRun(rId,num,wPt,hPt,origW,origH){
+  const cx=Math.max(12700,Math.round(wPt*12700)),cy=Math.max(12700,Math.round(hPt*12700));
+  const dsc=` descr="${(origW||wPt).toFixed(2)}x${(origH||hPt).toFixed(2)}pt"`;
+  return`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${num}" name="Picture ${num}"${dsc}/>${docxPicGraphic(rId,num,cx,cy)}</wp:inline></w:drawing></w:r>`;
+}
+function docxAnchorRun(rId,num,wPt,hPt,xPagePt,yOffPt,origW,origH,vFrom='page',behind=false){
+  const cx=Math.max(12700,Math.round(wPt*12700)),cy=Math.max(12700,Math.round(hPt*12700));
+  const px=Math.round(xPagePt*12700),py=Math.round(yOffPt*12700),z=(behind?251650048:251658240)+num*1024;
+  const dsc=` descr="${(origW||wPt).toFixed(2)}x${(origH||hPt).toFixed(2)}pt"`;
+  return`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${z}" behindDoc="${behind?1:0}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${px}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vFrom}"><wp:posOffset>${py}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${num}" name="Picture ${num}"${dsc}/>${docxPicGraphic(rId,num,cx,cy)}</wp:anchor></w:drawing></w:r>`;
+}
+function docxRunXml(r){
+  const t=xmlClean(r.text);if(!t)return'';
+  const sz=Math.max(4,Math.round((r.size||11)*2)),fn=xmlEsc(r.font||'Helvetica');
+  let hex=(r.color||'#000000').replace('#','').toUpperCase();
+  if(hex!=='000000'&&!r.highlight){const[cr,cg,cb]=hex2rgb('#'+hex);if(.299*cr+.587*cg+.114*cb>185)hex='000000';}
+  let pr=`<w:rFonts w:ascii="${fn}" w:hAnsi="${fn}" w:cs="${fn}" w:eastAsia="${fn}"/>`;
+  if(r.bold)pr+='<w:b/><w:bCs/>';if(r.italic)pr+='<w:i/><w:iCs/>';
+  if(r.strike)pr+='<w:strike/>';
+  if(hex&&hex!=='000000')pr+=`<w:color w:val="${hex}"/>`;
+  pr+=`<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`;
+  if(r.underline)pr+='<w:u w:val="single"/>';
+  if(r.highlight)pr+=`<w:shd w:val="clear" w:color="auto" w:fill="${r.highlight.replace('#','').toUpperCase()}"/>`;
+  return`<w:r><w:rPr>${pr}</w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+}
+function mergeAdjRuns(runs){
+  const out=[];
+  for(const r of runs){if(!r.text)continue;const prev=out[out.length-1];
+    const same=prev&&prev.font===r.font&&Math.round(prev.size*2)===Math.round(r.size*2)&&!!prev.bold===!!r.bold&&!!prev.italic===!!r.italic&&(prev.color||'#000000')===(r.color||'#000000')&&!!prev.underline===!!r.underline&&!!prev.strike===!!r.strike&&(prev.highlight||'')===(r.highlight||'');
+    if(same)prev.text+=r.text;else out.push({...r});}
+  return out;
+}
+function joinWrappedRuns(aRuns,bRuns){
+  if(!aRuns.length)return bRuns.map(r=>({...r}));if(!bRuns.length)return aRuns.map(r=>({...r}));
+  const out=aRuns.map(r=>({...r})),last=out[out.length-1],first=bRuns[0];
+  if(/\u00AD$/.test(last.text)){last.text=last.text.replace(/\u00AD$/,'');return mergeAdjRuns([...out,...bRuns]);}
+  const hm=/([A-Za-zÀ-ÿ]{2,})-$/.exec(last.text),fm=/^([a-zà-ÿ]{2,})/.exec(first.text);
+  if(hm&&fm){
+    const stemA=hm[1].toLowerCase(),stemB=fm[1].toLowerCase();
+    const keepHyphen=stemA===stemB||stemB.startsWith(stemA)||stemA.startsWith(stemB)||/^(se|ke|di|non|sub|pra|pasca|antar|multi|semi|anti|pro|eks|e)$/.test(stemA);
+    if(!keepHyphen)last.text=last.text.slice(0,-1);
+    return mergeAdjRuns([...out,...bRuns]);
+  }
+  if(!/\s$/.test(last.text)&&!/^\s/.test(first.text))last.text+=' ';
+  return mergeAdjRuns([...out,...bRuns]);
+}
+async function buildDocx(d,opt={}){
+  const prevDoc=S.active,di=S.docs.indexOf(d);if(di>=0&&di!==S.active)S.active=di;
+  try{
+    const pages=opt.pages||d.pages.map((_,i)=>i),withImages=opt.images!==false;
+    const media=[],pageData=[];let imgNum=0,docOcrFont=null,docOcrSize=0,docOcrScale=1;
+    const addMedia=(bytes,ext)=>{imgNum++;const rId='rImg'+imgNum,file=`image${imgNum}.${ext}`;media.push({rId,file,bytes,ext});return{rId,num:imgNum};};
+    for(let idx=0;idx<pages.length;idx++){
+      const pi=pages[idx],pg=d.pages[pi];if(!pg)continue;
+      if(opt.onProgress)opt.onProgress(idx+1,pages.length);
+      const[vw,vh]=viewDims(pg);
+      // Render clean base page once for fast ink-colour sampling and OCR font/size measurement
+      const sc=2.2,pageCv=await captureRegion(pi,{x:0,y:0,w:vw,h:vh},sc,false);
+      const pageIm=pageCv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,pageCv.width,pageCv.height);
+      const pageBg=samplePageBg(pageIm,pageCv.width,pageCv.height);
+      const pdfPage=pg.srcId?await getPdfPage(pg):null,vp=pdfPage?pdfPage.getViewport({scale:1,rotation:totalRot(pg)}):null;
+      const patches=pg.objects.filter(o=>o.type==='patch'&&!o.auto);
+      const markups=pg.objects.filter(o=>['highlight','underline','strike'].includes(o.type));
+      const coveredByPatch=b=>patches.some(p=>{const ix=Math.max(0,Math.min(b.x+b.w,p.x+p.w)-Math.max(b.x,p.x)),iy=Math.max(0,Math.min(b.y+b.h,p.y+p.h)-Math.max(b.y,p.y));return ix*iy>Math.max(1,b.w*b.h)*.55;});
+      const inHidden=l=>{if(!pg.hidden||!pg.hidden.length)return false;if(pg.hidden.some(h=>h.key===l.key))return true;
+        if(!vp)return false;const pt=vp.convertToPdfPoint(l.x+l.w/2,(l.top+l.bot)/2);
+        return pg.hidden.some(h=>h.r&&pt[0]>=h.r.x0&&pt[0]<=h.r.x1&&pt[1]>=h.r.y0&&pt[1]<=h.r.y1);};
+      const applyMarkups=(b,run)=>{for(const m of markups){const ix=Math.max(0,Math.min(b.x+b.w,m.x+m.w)-Math.max(b.x,m.x)),iy=Math.max(0,Math.min(b.y+b.h,m.y+m.h)-Math.max(b.y,m.y));
+        if(ix>Math.min(8,b.w*.25)&&iy>b.h*.35){if(m.type==='underline')run.underline=true;else if(m.type==='strike')run.strike=true;else if(m.type==='highlight')run.highlight=m.color||'#ffd60a';}}return run;};
+      const rawSegs=[],explicitBlocks=[];
+      // 1. Unedited PDF text lines (dominant line colour unless a multi-char run clearly differs AND contrasts with paper)
+      const fiCache=new Map(),getFi=fn=>{if(fiCache.has(fn))return fiCache.get(fn);const fi=pdfPage?fontInfo(pdfPage,fn):{font:'Helvetica',bold:false,italic:false,label:'Helvetica'};fiCache.set(fn,fi);return fi;};
+      const hexDist=(a,b)=>{const A=hex2rgb(a),B=hex2rgb(b);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]);};
+      const hexSat=a=>{const A=hex2rgb(a);return Math.max(...A)-Math.min(...A);};
+      if(pg.srcId){
+        for(const l of await getPdfLines(pi)){
+          if((pg.edited||[]).includes(l.key)||inHidden(l)||coveredByPatch({x:l.x,y:l.top,w:l.w,h:l.h}))continue;
+          const lineCol=sampleBoxInk(pageIm,pageCv.width,pageCv.height,sc,{x:l.x,y:l.top,w:Math.max(4,l.w),h:Math.max(4,l.h)},pageBg,false)||'#000000';
+          const ps=(l.parts&&l.parts.length?l.parts:[{str:l.str,x:l.x,w:l.w,fontName:l.fontName,size:l.size}]).slice().sort((a,b)=>a.x-b.x);
+          let cur=null;
+          for(const pt of ps){
+            if(!pt.str)continue;
+            const fi=getFi(pt.fontName||l.fontName),fn=docxFontName(fi.detected?.exact||fi.detected?.web||fi.label,fi.detected?.generic||'sans-serif');
+            const bold=!!(fi.rawBold??fi.bold),italic=!!(fi.rawItalic??fi.italic),sz=pt.size||l.size;
+            const pBox={x:pt.x,y:l.top,w:Math.max(2,pt.w),h:Math.max(2,l.h)};
+            let col=lineCol;
+            if(pt.str.trim().length>=2&&pt.w>=8){
+              const pc=sampleBoxInk(pageIm,pageCv.width,pageCv.height,sc,pBox,pageBg,false);
+              if(pc&&hexDist(pc,lineCol)>=68&&(hexSat(pc)>=32||hexSat(lineCol)>=32))col=pc;
+            }
+            const run=applyMarkups(pBox,{text:pt.str,font:fn,size:sz,bold,italic,color:col});
+            if(!cur||pt.x-cur.end>l.size*.9){if(cur&&cur.runs.some(r=>r.text.trim()))rawSegs.push(cur);cur={x:pt.x,end:pt.x+pt.w,top:l.top,bot:l.bot,baseline:l.baseline,size:sz,bold,runs:[run]};}
+            else{const gap=pt.x-cur.end;if(gap>l.size*.14&&!cur.runs[cur.runs.length-1].text.endsWith(' ')&&!run.text.startsWith(' '))cur.runs[cur.runs.length-1].text+=' ';
+              cur.runs.push(run);cur.end=Math.max(cur.end,pt.x+pt.w);if(sz>cur.size){cur.size=sz;cur.bold=bold;}}
+          }
+          if(cur&&cur.runs.some(r=>r.text.trim()))rawSegs.push(cur);
+        }
+      }
+      // 2. Unedited OCR lines + non-text scan pictures (logos, round stamps, materai, signatures)
+      const rawOcrList=(pg.ocr||[]);
+      const medRawOcrH=median(rawOcrList.map(o=>o.h))||14;
+      let scanExtractedImgs=[];
+      let ocrClean=rawOcrList.filter(o=>!isNoiseOcrLine(o,medRawOcrH,vw))
+        .map(o=>({...ocrLine(o),rawH:o.h,conf:o.conf??1}))
+        .filter(l=>!(pg.edited||[]).includes(l.key)&&!coveredByPatch({x:l.x,y:l.top,w:l.w,h:l.h}));
+      if(rawOcrList.length){
+        const scanPics=await extractScanPictures(pg,vw,vh,pageCv,pageIm,sc,pageBg,ocrClean.map(l=>({str:l.str,x:l.x,y:l.top,w:l.w,h:l.rawH})),withImages,pi);
+        scanExtractedImgs=scanPics.images;
+        if(scanPics.regions.length){
+          ocrClean=ocrClean.filter(l=>{
+            const area=Math.max(1,l.w*l.rawH);
+            if(withImages&&scanPics.regions.some(rg=>rg.closedBox&&Math.max(0,Math.min(l.x+l.w,rg.x+rg.w)-Math.max(l.x,rg.x))*Math.max(0,Math.min(l.top+l.rawH,rg.y+rg.h)-Math.max(l.top,rg.y))>area*.35))return false;
+            const keepLine=l.str.length>=18&&(/\b(Dr|Drs|Ir|Prof|NIP|Direktur|Ketua|Rektor|Kepala)\b/i.test(l.str)||(l.str.match(/[a-z]{3,}/g)||[]).length>=3);
+            const nearPic=scanPics.regions.some(rg=>Math.max(0,Math.min(l.x+l.w+6,rg.x+rg.w)-Math.max(l.x-6,rg.x))>0&&Math.max(0,Math.min(l.top+l.rawH+6,rg.y+rg.h)-Math.max(l.top-6,rg.y))>0);
+            if(nearPic||/^[-–—_~*]+(?=[A-ZÀ-Ý][a-z])/.test(l.str)){
+              const trimmed=l.str.replace(/^[-–—_~•*·.,;:|\\\/]+\s*/,'');
+              if(!trimmed||!/[A-Za-zÀ-ÿ0-9]/.test(trimmed))return false;
+              if(trimmed.length<l.str.length){const dl=(l.str.length-trimmed.length)/l.str.length*l.w;l.x+=dl;l.w=Math.max(4,l.w-dl);l.str=trimmed;if(l.parts&&l.parts[0]){l.parts[0].str=trimmed;l.parts[0].x=l.x;l.parts[0].w=l.w;}}
+            }
+            if(keepLine)return true;
+            return !scanPics.regions.some(rg=>!rg.closedBox&&Math.max(0,Math.min(l.x+l.w,rg.x+rg.w)-Math.max(l.x,rg.x))*Math.max(0,Math.min(l.top+l.rawH,rg.y+rg.h)-Math.max(l.top,rg.y))>area*.5);
+          });
+        }
+      }
+      const ocrRaw=ocrClean;
+      if(ocrRaw.length){
+        if(!docOcrFont){
+          docOcrFont='Times New Roman';
+          const samples=[...ocrRaw].filter(l=>/[a-z]{4}/.test(l.str)&&l.str.length>=22&&l.str.length<=75).sort((a,b)=>b.str.length-a.str.length).slice(0,2);
+          if(!samples.length&&ocrRaw[0])samples.push(ocrRaw[0]);
+          const scores=new Map(),scales=[];
+          for(const sample of samples){try{const pad=Math.max(2,sample.h*.16),bx={x:Math.max(0,sample.x-pad),y:Math.max(0,sample.top-pad),w:Math.min(vw,sample.w+2*pad),h:Math.min(vh,sample.h+2*pad)};
+            const cr=cropCanvas(pageCv,Math.round(bx.x*sc),Math.round(bx.y*sc),Math.max(4,Math.round(bx.w*sc)),Math.max(4,Math.round(bx.h*sc)));cr._wPt=bx.w;
+            const col0=sampleBoxInk(pageIm,pageCv.width,pageCv.height,sc,{x:sample.x,y:sample.top,w:sample.w,h:sample.h},pageBg,true)||'#000000';
+            const clean0=stripHorizRules(textInkOnly(cr,col0,'#ffffff')),mc0=inkCoverage(clean0,false);
+            const tightSz=mc0&&mc0.bh>5?sizeFromInk(sample.str,0,Math.min(mc0.bh/sc,sample.rawH*.84)).size:sample.size;
+            const ms=await matchFonts(clean0,sample.str,tightSz,false,false,'sans-serif',true);
+            for(const m of ms.slice(0,5))scores.set(m.f,(scores.get(m.f)||0)+m.score);
+            if(ms[0]&&ms[0].fs)scales.push(ms[0].fs/tightSz);}catch(e){}}
+          const best=[...scores.entries()].sort((a,b)=>b[1]-a[1])[0];
+          if(best&&best[1]>=32*Math.max(1,samples.length))docOcrFont=docxFontName(best[0]);
+          if(scales.length)docOcrScale=clamp(median(scales),.92,1.06);
+        }
+        const ocrSize=(t,inkTop,inkH)=>{const descD=/[gjpqy]/.test(t)?.21:/[()\[\]\/,;]/.test(t)?.07:0,ascH=/[A-Zbdfhklt0-9]/.test(t)?.72:.5;
+          const sz=(inkH/(ascH+descD))*docOcrScale;return{size:sz,baseline:inkTop+inkH-descD*sz};};
+        const measured=[];
+        for(const l of ocrRaw){
+          let x=l.x,w=l.w,top=l.top,bot=l.bot,dens=0;
+          const maxInkH=l.rawH*.84,e0=ocrSize(l.str,l.top+l.rawH*.09,l.rawH*.80);
+          let size=e0.size,baseline=e0.baseline;
+          const col=sampleBoxInk(pageIm,pageCv.width,pageCv.height,sc,{x:l.x,y:l.top,w:Math.max(4,l.w),h:Math.max(4,l.h)},pageBg,true)||'#000000';
+          try{const pad=Math.max(1.5,l.h*.16),bx={x:Math.max(0,l.x-pad),y:Math.max(0,l.top-pad),w:Math.min(vw-Math.max(0,l.x-pad),l.w+2*pad),h:Math.min(vh-Math.max(0,l.top-pad),l.h+2*pad)};
+            const cr=cropCanvas(pageCv,Math.round(bx.x*sc),Math.round(bx.y*sc),Math.max(4,Math.round(bx.w*sc)),Math.max(4,Math.round(bx.h*sc)));cr._wPt=bx.w;
+            const cl=stripHorizRules(textInkOnly(cr,col,'#ffffff')),m=inkCoverage(cl,false);
+            if(m&&m.bh>5&&m.bw>5){x=bx.x+m.x0/sc;w=m.bw/sc;
+              const rawInkH=Math.min(m.bh/sc,maxInkH);
+              top=bx.y+m.y0/sc;bot=top+rawInkH;const e=ocrSize(l.str,top,rawInkH);size=e.size;baseline=e.baseline;
+              let s=0;for(let yy=m.y0;yy<m.y0+m.bh;yy++)for(let xx=m.x0;xx<m.x0+m.bw;xx++)s+=m.cov[yy*m.w+xx];
+              const emPx=Math.max(6,size*sc);dens=s/Math.max(1,m.bw*emPx);}}catch(e){}
+          measured.push({str:l.str,x,w,top,bot,size,baseline,col,dens});
+        }
+        // Pair side-by-side paraf/footer labels (e.g. "PIHAK PERTAMA" & "PIHAK KEDUA") when one box included a handwritten initial
+        for(let a=0;a<measured.length;a++)for(let b=a+1;b<measured.length;b++){
+          const A=measured[a],B=measured[b];
+          if(Math.abs(A.top-B.top)<=16&&Math.min(A.x+A.w,B.x+B.w)<Math.max(A.x,B.x)&&Math.max(A.size,B.size)>Math.min(A.size,B.size)*1.28){
+            const sm=A.size<B.size?A:B,lg=A.size<B.size?B:A;
+            lg.size=sm.size;lg.top=sm.top;lg.bot=sm.bot;lg.baseline=sm.baseline;lg.dens=sm.dens;
+          }
+        }
+        const pageMedSize=median(measured.filter(m=>m.str.length>15).map(m=>m.size))||median(measured.map(m=>m.size))||11.5;
+        if(!docOcrSize)docOcrSize=Math.round(pageMedSize*2)/2;
+        const baseSz=Math.abs(pageMedSize-docOcrSize)<1.4?docOcrSize:Math.round(pageMedSize*2)/2;
+        const medDens=median(measured.filter(m=>m.str.length>20).map(m=>m.dens))||median(measured.map(m=>m.dens))||.18;
+        for(const m of measured){
+          const isParaf=/^PIHAK\s+(PERTAMA|KESATU|KEDUA)\b/i.test(m.str.trim())&&m.x>vw*.32&&m.top>vh*.72;
+          const sz=isParaf?Math.min(9.5,Math.round(Math.min(m.size,baseSz-1.5)*2)/2):(Math.abs(m.size-baseSz)<2.15?baseSz:Math.round(m.size*2)/2);
+          const allCaps=!isParaf&&m.str.length<=55&&/[A-Z]{3}/.test(m.str)&&!/[a-z]{3}/.test(m.str)&&!/^NOMOR\b/i.test(m.str.trim());
+          const bold=!isParaf&&(m.dens>medDens*1.42||(allCaps&&m.dens>medDens*1.16));
+          const run=applyMarkups({x:m.x,y:m.top,w:m.w,h:m.bot-m.top},{text:m.str,font:docOcrFont,size:sz,bold,italic:false,color:m.col});
+          rawSegs.push({x:m.x,end:m.x+m.w,top:m.top,bot:m.bot,baseline:m.baseline,size:sz,bold,isParaf,runs:[run]});
+        }
+      }
+      // 3. Folio text objects + filled form values
+      for(const o of [...pg.objects.filter(x=>x.type==='text'),...await pageFormObjs(d,pg,false)]){
+        const txt=String(o.text||'');if(!txt.trim())continue;
+        const fn=objDocxFont(o),sz=o.fontSize||12,col=o.color||'#000000',bold=!!o.bold,italic=!!o.italic;
+        mctx.font=fontStr(o);const tm=textMetrics(o),hs=o.hs||1;
+        if(!o.bw&&!txt.includes('\n')){
+          const tw=mctx.measureText(txt).width*hs,left=o.x-tw*alignK(o),top=o.y,bot=o.y+tm.L,base=o.y+tm.off;
+          const run=applyMarkups({x:left,y:top,w:tw,h:tm.L},{text:txt,font:fn,size:sz,bold,italic,color:col});
+          rawSegs.push({x:left,end:left+tw,top,bot,baseline:base,size:sz,bold,alignHint:o.align||null,runs:[run]});
+        }else{
+          const Lo=textLayout(mctx,o),boxW=(o.bw||Lo.W*hs),left=o.bw?o.x:o.x-boxW*alignK(o);
+          const paras=txt.split('\n');let lineOffset=0;
+          for(const pTxt of paras){
+            const subO={...o,text:pTxt},subL=textLayout(mctx,subO),nL=Math.max(1,subL.lines.length);
+            const top=o.y+lineOffset*tm.L,bot=top+nL*tm.L;lineOffset+=nL;
+            if(!pTxt.trim())continue;
+            const run=applyMarkups({x:left,y:top,w:boxW,h:bot-top},{text:pTxt.trim(),font:fn,size:sz,bold,italic,color:col});
+            explicitBlocks.push({kind:'para',top,bot,midY:top+tm.L/2,x:left,right:left+boxW,size:sz,nLines:nL,lineMult:o.lineHeight||1.15,
+              align:o.align==='justify'?'both':(o.align||'left'),explicitBox:!!o.bw,boxRight:left+boxW,runs:[run]});
+          }
+        }
+      }
+      const hasText=rawSegs.length>0||explicitBlocks.length>0;
+      const imgs=withImages?[...await pageDocxImages(d,pi,pg,hasText),...scanExtractedImgs].sort((a,b)=>Math.abs(a.midY-b.midY)<Math.min(a.h,b.h)*.45?a.x-b.x:a.midY-b.midY):[];
+      // 4. Group single-line segments sharing a horizontal baseline into visual rows (detecting tab stops)
+      rawSegs.sort((a,b)=>a.baseline-b.baseline||a.x-b.x);
+      const rows=[];
+      for(const seg of rawSegs){
+        seg.runs=mergeAdjRuns(seg.runs);
+        let placed=false;
+        for(let r=rows.length-1;r>=0;r--){
+          const row=rows[r];if(seg.baseline-row.baseline>Math.max(seg.size,row.size)*1.2)break;
+          const tol=Math.min(seg.size,row.size)*.45;
+          if(Math.abs(seg.baseline-row.baseline)<=tol&&!row.segs.some(s=>Math.min(s.end,seg.end)-Math.max(s.x,seg.x)>Math.min(seg.size,s.size)*.45)){
+            row.segs.push(seg);row.top=Math.min(row.top,seg.top);row.bot=Math.max(row.bot,seg.bot);
+            row.baseline=(row.baseline*(row.segs.length-1)+seg.baseline)/row.segs.length;row.size=Math.max(row.size,seg.size);placed=true;break;
+          }
+        }
+        if(!placed)rows.push({segs:[seg],top:seg.top,bot:seg.bot,baseline:seg.baseline,size:seg.size});
+      }
+      rows.forEach(r=>r.segs.sort((a,b)=>a.x-b.x));
+      rows.sort((a,b)=>((a.top+a.bot)/2)-((b.top+b.bot)/2)||a.segs[0].x-b.segs[0].x);
+      for(let ri=0;ri<rows.length;ri++){
+        const row=rows[ri],rowSpan=row.segs[row.segs.length-1].end-row.segs[0].x,merged=[];
+        for(const s of row.segs){
+          const prev=merged[merged.length-1];
+          if(prev){
+            const gap=s.x-prev.end,sz=Math.max(prev.size,s.size);
+            const pTxt=prev.runs.map(r=>r.text).join(''),sTxt=s.runs.map(r=>r.text).join('');
+            const isColon=/:\s*$/.test(pTxt)||/^\s*[:=]/.test(sTxt);
+            const adjCol=rows.some(nb=>{
+              if(!nb||nb===row||nb.segs.length<2)return false;
+              const vDist=Math.abs(nb.baseline-row.baseline);
+              if(vDist<sz*2.8&&nb.segs.some((ns,ni)=>ni>0&&Math.abs(ns.x-s.x)<=18))return true;
+              if(vDist<=180){
+                const c0=nb.segs[0],c1=nb.segs[nb.segs.length-1];
+                if(Math.min(c0.end,prev.end)-Math.max(c0.x,prev.x)>10&&Math.min(c1.end,s.end)-Math.max(c1.x,s.x)>10)return true;
+              }
+              return false;
+            });
+            const listHead=/^\s*(\(?[0-9]{1,3}[.)]|\(?[a-zA-Z][.)]|[IVXLCDM]{1,5}\.)\s*$/.test(pTxt);
+            // In justified paragraphs, wide inter-word gaps (up to ~1.85x font size) are normal spacing, unless columns align above/below
+            const wideJust=!isColon&&!adjCol&&!listHead&&!prev.isParaf&&!s.isParaf&&gap<=sz*1.85&&rowSpan>=vw*.45;
+            if(gap<=sz*.9||wideJust){
+              if(gap>Math.min(prev.size,s.size)*.14&&!prev.runs[prev.runs.length-1].text.endsWith(' ')&&!s.runs[0].text.startsWith(' '))prev.runs[prev.runs.length-1].text+=' ';
+              prev.runs=mergeAdjRuns([...prev.runs,...s.runs]);prev.end=Math.max(prev.end,s.end);prev.size=Math.max(prev.size,s.size);prev.bold=prev.bold&&s.bold;
+              continue;
+            }
+          }
+          merged.push({...s,runs:mergeAdjRuns(s.runs)});
+        }
+        row.segs=merged;row.x=merged[0].x;row.end=merged[merged.length-1].end;row.w=row.end-row.x;
+        row.tabbed=merged.length>1;row.bold=merged[0].bold;row.alignHint=merged.length===1?merged[0].alignHint:null;
+        row.text=merged.map(s=>s.runs.map(r=>r.text).join('')).join('\t');row.midY=(row.top+row.bot)/2;
+      }
+      // Normalize "label : value" rows and unify tab stops across consecutive key-value lines
+      const markKvRow=row=>{
+        if(row.segs.length!==2)return false;
+        const s0=row.segs[0],s1=row.segs[1],t0=s0.runs.map(r=>r.text).join(''),t1=s1.runs.map(r=>r.text).join('');
+        if(!(/:\s*$/.test(t0)||/^\s*:/.test(t1))||t0.replace(/:\s*$/,'').trim().length>28)return false;
+        let colonX=s1.x;
+        if(/:\s*$/.test(t0)){
+          const lastR=s0.runs[s0.runs.length-1];lastR.text=lastR.text.replace(/\s*:\s*$/,'');
+          s0.runs=s0.runs.filter(r=>r.text);if(!s0.runs.length)return false;
+          const trimRatio=s0.runs.map(r=>r.text).join('').length/Math.max(1,t0.length);
+          colonX=Math.max(s0.x+s0.size,s0.x+(s0.end-s0.x)*trimRatio+s0.size*.35);s0.end=colonX-s0.size*.35;
+          if(!/^\s*:/.test(t1))s1.runs[0].text=': '+s1.runs[0].text.replace(/^\s+/,'');
+        }else s1.runs[0].text=': '+s1.runs[0].text.replace(/^\s*:\s*/,'');
+        row.kv=true;row.colonX=colonX;row.tabbed=true;
+        row.text=row.segs.map(s=>s.runs.map(r=>r.text).join('')).join('\t');return true;
+      };
+      rows.forEach(markKvRow);
+      // Split any unsplit "LongLabel : Value" row sitting immediately adjacent to a tabbed key-value row at the same indent
+      for(let ri=0;ri<rows.length;ri++){
+        const r=rows[ri];if(r.tabbed||r.segs.length!==1)continue;
+        const nb=[rows[ri-1],rows[ri+1]].find(x=>x&&x.kv&&Math.abs(x.x-r.x)<=16&&Math.abs(x.baseline-r.baseline)<=r.size*2.4);
+        if(!nb)continue;
+        const full=r.segs[0].runs.map(x=>x.text).join(''),m=/^([A-Za-zÀ-ÿ0-9\/(). -]{2,26}?)\s*:\s+(\S[\s\S]*)$/.exec(full);
+        if(!m)continue;
+        const baseRun=r.segs[0].runs[0],lblW=m[1].length*r.size*.52,cx=Math.max(r.x+lblW+6,nb.colonX);
+        r.segs=[{...r.segs[0],end:r.x+lblW,runs:[{...baseRun,text:m[1].trim()}]},{...r.segs[0],x:cx,runs:[{...baseRun,text:': '+m[2].trim()}]}];
+        markKvRow(r);
+      }
+      // Fold wrapped value-column continuation lines into their preceding "label : value" row, then unify tab stop per consecutive group
+      for(let ri=0;ri<rows.length-1;ri++){
+        const r=rows[ri],nx=rows[ri+1];
+        if(r.kv&&!nx.tabbed&&Math.abs(nx.size-r.size)<=1.1&&(nx.baseline-r.baseline)<=r.size*1.95&&Math.abs(nx.x-r.colonX)<=24){
+          r.segs[1].runs=joinWrappedRuns(r.segs[1].runs,nx.segs[0].runs);
+          r.bot=Math.max(r.bot,nx.bot);r.end=Math.max(r.end,nx.end);r.w=r.end-r.x;r.nWrap=(r.nWrap||1)+1;
+          rows.splice(ri+1,1);ri--;
+        }
+      }
+      let kvStart=-1;
+      const unifyKv=(a,b)=>{
+        const grp=rows.slice(a,b);if(!grp.length)return;
+        const sx=median(grp.map(r=>r.segs[0].x)),tx=Math.max(median(grp.map(r=>r.colonX)),Math.max(...grp.map(r=>r.segs[0].end))+8);
+        for(const r of grp){r.sharedLeftX=sx;r.sharedTabX=tx;}
+      };
+      for(let ri=0;ri<=rows.length;ri++){
+        const r=rows[ri],inGrp=r&&r.kv&&(kvStart<0||(Math.abs(r.segs[0].x-rows[kvStart].segs[0].x)<=18&&Math.abs(r.colonX-rows[kvStart].colonX)<=34&&(r.top-rows[ri-1].bot)<=r.size*2.4));
+        if(inGrp){if(kvStart<0)kvStart=ri;}
+        else{if(kvStart>=0){unifyKv(kvStart,ri);kvStart=-1;}if(r&&r.kv)kvStart=ri;}
+      }
+      // 5. Compute symmetric page margins & body text bounds
+      const allX=[...rows.map(r=>r.x),...explicitBlocks.map(b=>b.x),...imgs.filter(m=>!m.fullScan).map(m=>m.x)];
+      const allR=[...rows.map(r=>r.end),...explicitBlocks.map(b=>b.right),...imgs.filter(m=>!m.fullScan).map(m=>m.x+m.w)];
+      const allT=[...rows.map(r=>r.top),...explicitBlocks.map(b=>b.top),...imgs.filter(m=>!m.fullScan).map(m=>m.y)];
+      const allB=[...rows.map(r=>r.bot),...explicitBlocks.map(b=>b.bot),...imgs.filter(m=>!m.fullScan).map(m=>m.y+m.h)];
+      const rawEdge=allX.length?Math.min(Math.min(...allX),vw-Math.max(...allR)):54;
+      const mLR=imgs.some(m=>m.fullScan)?18:clamp(Math.round(rawEdge),28,72);
+      let mTB=imgs.some(m=>m.fullScan)?18:clamp(Math.round(allT.length?Math.min(Math.min(...allT),vh-Math.max(...allB)):54),28,68);
+      const wideRows=rows.filter(r=>!r.tabbed&&r.w>vw*.44);
+      const bodyL=wideRows.length?median(wideRows.map(r=>r.x)):mLR;
+      const bodyR=wideRows.length?median(wideRows.map(r=>r.end)):vw-mLR;
+      const bodySpan=Math.max(100,bodyR-bodyL),pageMid=vw/2,medRowSz=median(rows.map(r=>r.size))||11;
+      const proseCol=wideRows.filter(r=>Math.abs(r.x-bodyL)<=12&&r.w>vw*.5).length;
+      const listStarterRe=/^\s*([•●▪◦‣\-–—*]|\(?[0-9]{1,3}[.)]\s|\(?[a-zA-Z][.)]\s|[IVXLCDM]{1,5}\.\s|(Pasal|BAB|Bagian|Ayat|Article|Section)\s+[0-9IVXLCDM]+\b)/;
+      for(let ri=0;ri<rows.length;ri++){
+        const r=rows[ri],prev=ri>0?rows[ri-1]:null;
+        let c=false;
+        if(!r.tabbed){
+          if(r.alignHint==='center')c=true;
+          else if(!r.alignHint&&Math.abs((r.x+r.w/2)-pageMid)<=Math.max(14,vw*.026)&&Math.abs(r.x-(vw-r.end))<=26){
+            const inProseCol=proseCol>=3&&Math.abs(r.x-bodyL)<=12&&r.w>vw*.52;
+            const fullBody=!r.bold&&r.size>=medRowSz-.8&&r.size<=medRowSz+1.2&&r.w>vw*.66;
+            const contPrev=prev&&!prev.centered&&!prev.tabbed&&Math.abs(r.size-prev.size)<=1.1&&(r.baseline-prev.baseline)<=Math.max(prev.size,r.size)*1.95&&prev.w>=vw*.44&&(Math.abs(r.x-prev.x)<=12||(listStarterRe.test(prev.text)&&r.x>=prev.x&&r.x<=prev.x+prev.size*4.4));
+            c=!inProseCol&&!fullBody&&!contPrev;
+          }
+        }
+        r.centered=c;
+      }
+      // 6. Merge wrapped single-segment rows into flowing paragraphs
+      const textBlocks=[...explicitBlocks];
+      let curP=null;
+      const flushP=()=>{
+        if(!curP)return;
+        const ls=curP.rows,nL=ls.length;
+        if(curP.tabbed){
+          const r=ls[0];
+          textBlocks.push({kind:'tabrow',top:r.top,bot:r.bot,midY:r.midY,x:r.x,right:r.end,size:r.size,nLines:r.nWrap||1,lineMult:1.12,
+            kv:!!r.kv,sharedLeftX:r.sharedLeftX,sharedTabX:r.sharedTabX,segs:r.segs});
+        }else{
+          let runs=[];for(const r of ls)runs=joinWrappedRuns(runs,r.segs[0].runs);
+          let align=ls[0].alignHint||null;
+          if(!align){
+            if(ls.every(r=>r.centered))align='center';
+            else if(nL===1&&Math.abs(ls[0].end-bodyR)<=14&&ls[0].x-bodyL>bodySpan*.42)align='right';
+            else if(nL>=2&&ls.slice(0,-1).every(r=>Math.abs(r.end-ls[0].end)<=Math.max(14,r.size*1.3))&&ls.slice(1).every(r=>Math.abs(r.x-ls[1].x)<=10))align='both';
+            else align='left';
+          }else if(align==='justify')align='both';
+          let leftPt=0,rightPt=0,firstPt=0,hangPt=0;
+          const minX=Math.min(...ls.map(r=>r.x)),maxEnd=Math.max(...ls.map(r=>r.end));
+          if(align==='left'||align==='both'){
+            if(nL>=2){const baseX=median(ls.slice(1).map(r=>r.x));leftPt=Math.max(0,baseX-mLR);if(leftPt<5)leftPt=0;
+              const dx=ls[0].x-baseX;if(dx>8)firstPt=dx;else if(dx<-8)hangPt=Math.min(leftPt,-dx);}
+            else{leftPt=Math.max(0,ls[0].x-mLR);if(leftPt<5)leftPt=0;}
+          }else if(align==='center'&&nL>=2){
+            const sym=Math.max(0,Math.min(minX-mLR,(vw-mLR)-maxEnd)-2);
+            if(sym>=12){leftPt=sym;rightPt=sym;}
+          }
+          const leads=[];for(let k=1;k<nL;k++)leads.push(ls[k].baseline-ls[k-1].baseline);
+          const lineMult=leads.length?clamp(median(leads)/Math.max(6,curP.size),1.0,2.0):1.12;
+          textBlocks.push({kind:'para',top:ls[0].top,bot:ls[nL-1].bot,midY:ls[0].midY,x:minX,right:maxEnd,
+            size:curP.size,nLines:nL,lineMult,align,leftPt,rightPt,firstPt,hangPt,runs});
+        }
+        curP=null;
+      };
+      const hasSideImg=rw=>imgs.some(im=>!im.fullScan&&!im.closedBox&&Math.min(im.y+im.h,rw.bot)-Math.max(im.y,rw.top)>=2&&Math.min(im.x+im.w,rw.end)-Math.max(im.x,rw.x)<=Math.min(12,im.w*.18));
+      for(const r of rows){
+        if(r.tabbed){flushP();curP={tabbed:true,rows:[r],size:r.size};flushP();continue;}
+        if(!curP){curP={tabbed:false,rows:[r],size:r.size,leads:[]};continue;}
+        const prev=curP.rows[curP.rows.length-1],dy=r.baseline-prev.baseline;
+        const imgBetween=imgs.some(im=>!im.fullScan&&im.midY>prev.midY&&im.midY<r.midY&&Math.min(im.x+im.w,Math.max(prev.end,r.end))-Math.max(im.x,Math.min(prev.x,r.x))>4);
+        const leadOk=dy>=prev.size*.82&&dy<=Math.max(prev.size,r.size)*2.08&&(!curP.leads.length||dy<=median(curP.leads)*1.26);
+        const styleOk=Math.abs(r.size-prev.size)<=1.1&&!!r.bold===!!prev.bold&&!r.alignHint&&!prev.alignHint;
+        const prevFull=prev.w>=vw*.44&&(prev.end>=r.end-prev.size*2.5||prev.end>=bodyR-Math.max(24,prev.size*2.8));
+        const maxIndentDelta=listStarterRe.test(curP.rows[0].text)&&curP.rows.length===1?prev.size*4.6:prev.size*3.6;
+        const allCapsPair=!/[a-z]{2}/.test(prev.text)&&!/[a-z]{2}/.test(r.text)&&r.w<prev.w*.78;
+        const wrapOk=prev.centered&&r.centered?(prev.w>bodySpan*.68&&!hasSideImg(prev)&&!hasSideImg(r)&&!allCapsPair):(!prev.centered&&!r.centered&&prevFull&&Math.abs(r.x-prev.x)<=maxIndentDelta);
+        if(!imgBetween&&leadOk&&styleOk&&wrapOk&&!listStarterRe.test(r.text)){curP.rows.push(r);curP.leads.push(dy);}
+        else{flushP();curP={tabbed:false,rows:[r],size:r.size,leads:[]};}
+      }
+      flushP();
+      // 7. Anchor design-page artwork, wide multi-logo rows, and beside-text logos as floating <wp:anchor> pictures; keep remaining pictures inline
+      textBlocks.sort((a,b)=>a.top-b.top||a.x-b.x);
+      const hasCornerArt=imgs.some(im=>!im.fullScan&&!im.closedBox&&(im.x<=14||im.y<=14||im.x+im.w>=vw-14||im.y+im.h>=vh-14));
+      const isDesignPage=!rawOcrList.length&&textBlocks.length>0&&imgs.some(im=>!im.fullScan)&&(hasCornerArt||(vw>vh&&textBlocks.every(tb=>tb.align==='center')));
+      const imgRows=[];
+      if(isDesignPage){
+        mTB=Math.min(mTB,14);
+        const anchor=textBlocks[0];
+        for(const im of imgs){
+          if(im.fullScan){imgRows.push({kind:'imgrow',items:[im],top:im.y,bot:im.y+im.h,h:im.h,x:im.x,end:im.x+im.w,midY:im.midY,fullScan:true});continue;}
+          const isEdge=im.x<=14||im.y<=14||im.x+im.w>=vw-14||im.y+im.h>=vh-14;
+          im.pagePos=true;im.behind=isEdge;
+          (anchor.floats||(anchor.floats=[])).push(im);
+        }
+      }else{
+        const inlineImgs=[],sideFloats=[];
+        for(const im of imgs){
+          if(!im.fullScan&&!im.closedBox&&textBlocks.length){
+            const vHits=textBlocks.filter(tb=>Math.min(im.y+im.h,tb.bot)-Math.max(im.y,tb.top)>=Math.min(4,Math.max(2,(tb.bot-tb.top)*.3)));
+            if(vHits.length&&vHits.every(tb=>Math.min(im.x+im.w,tb.right)-Math.max(im.x,tb.x)<=Math.min(12,im.w*.18))){
+              const anchor=vHits[0];im.pagePos=idx===0||im.y<anchor.top;im.behind=false;
+              (anchor.floats||(anchor.floats=[])).push(im);sideFloats.push(im);
+              continue;
+            }
+          }
+          inlineImgs.push(im);
+        }
+        for(const tb of textBlocks){
+          if(tb.kind!=='para'||!sideFloats.length)continue;
+          const hits=sideFloats.filter(im=>Math.min(im.y+im.h,tb.bot)-Math.max(im.y,tb.top)>=2);
+          if(!hits.length)continue;
+          const cL=Math.max(0,...hits.filter(im=>im.x+im.w/2<pageMid).map(im=>im.x+im.w+6-mLR));
+          const cR=Math.max(0,...hits.filter(im=>im.x+im.w/2>=pageMid).map(im=>(vw-mLR)-(im.x-6)));
+          if(tb.align==='center'){const sym=Math.max(cL,cR);tb.leftPt=Math.max(tb.leftPt||0,sym);tb.rightPt=Math.max(tb.rightPt||0,sym);}
+          else{if(cL>0)tb.leftPt=Math.max(tb.leftPt||0,cL);if(cR>0)tb.rightPt=Math.max(tb.rightPt||0,cR);}
+        }
+        const rawImgRows=[];
+        for(const im of inlineImgs){
+          const prev=rawImgRows[rawImgRows.length-1];
+          if(prev&&!im.fullScan&&!prev.fullScan&&Math.min(prev.bot,im.y+im.h)-Math.max(prev.top,im.y)>Math.min(prev.h,im.h)*.45&&im.x>=prev.end-4){
+            prev.items.push(im);prev.top=Math.min(prev.top,im.y);prev.bot=Math.max(prev.bot,im.y+im.h);prev.h=prev.bot-prev.top;prev.end=Math.max(prev.end,im.x+im.w);prev.midY=(prev.top+prev.bot)/2;
+          }else rawImgRows.push({kind:'imgrow',items:[im],top:im.y,bot:im.y+im.h,h:im.h,x:im.x,end:im.x+im.w,midY:im.midY,fullScan:!!im.fullScan});
+        }
+        const colW=Math.max(72,vw-2*mLR);
+        for(const ir of rawImgRows){
+          const totW=ir.items.reduce((a,x)=>a+x.w,0)+(ir.items.length-1)*4,spanR=ir.end-mLR;
+          if(!ir.fullScan&&ir.items.length>1&&(totW>colW||spanR>colW+4)&&textBlocks.length){
+            const anchor=textBlocks[0];
+            for(const im of ir.items){im.pagePos=idx===0||im.y<anchor.top;im.behind=false;(anchor.floats||(anchor.floats=[])).push(im);}
+          }else imgRows.push(ir);
+        }
+      }
+      const items=[...textBlocks,...imgRows].sort((a,b)=>a.midY-b.midY||a.x-b.x);
+      pageData.push({vw,vh,mLR,mTB,bodyR,bodySpan,pageMid,isDesignPage,items});
+    }
+    // Unify page size and margins across consecutive pages of the same paper format (e.g. scanned A4 pages)
+    let grpStart=0;
+    const unifyGroup=(a,b)=>{
+      const slice=pageData.slice(a,b),uW=median(slice.map(p=>p.vw)),uH=median(slice.map(p=>p.vh));
+      const uLR=Math.min(...slice.map(p=>p.mLR)),uTB=Math.min(...slice.map(p=>p.mTB));
+      for(const p of slice){const dLR=p.mLR-uLR;if(dLR>0)for(const it of p.items)if(it.kind==='para'){
+        if(it.align==='left'||it.align==='both')it.leftPt=(it.leftPt||0)+dLR;
+        else if(it.align==='center'&&(it.leftPt>0||it.rightPt>0)){it.leftPt=(it.leftPt||0)+dLR;it.rightPt=(it.rightPt||0)+dLR;}}
+        p.vw=uW;p.vh=uH;p.mLR=uLR;p.mTB=uTB;p.pageMid=uW/2;}
+    };
+    for(let i=1;i<=pageData.length;i++){
+      const same=i<pageData.length&&Math.abs(pageData[i].vw-pageData[grpStart].vw)<=12&&Math.abs(pageData[i].vh-pageData[grpStart].vh)<=12;
+      if(!same){if(i-grpStart>1)unifyGroup(grpStart,i);grpStart=i;}
+    }
+    // 8 & 9. Fit vertical spacing per page (keeping all pictures at their real size) and emit Word XML paragraphs
+    const sections=[];
+    for(const pd of pageData){
+      let{vw,vh,mLR,mTB,bodyR,bodySpan,pageMid,isDesignPage,items}=pd;
+      const bodyW=Math.max(72,vw-2*mLR);let prevBot=mTB,curY=mTB,activeFloatBot=0;
+      for(const it of items){
+        if(it.floats)for(const im of it.floats){im._w=im.w;im._h=im.h;}
+        if(it.kind==='imgrow'){
+          const totW=it.items.reduce((a,x)=>a+x.w,0)+(it.items.length-1)*4,rk=(!it.fullScan&&totW>bodyW)?bodyW/totW:1;
+          let maxH=0;for(const im of it.items){let w=im.w*rk,h=im.h*rk;
+            if(im.fullScan){const mw=bodyW,mh=vh-2*mTB-8;if(w>mw){h*=mw/w;w=mw;}if(h>mh){w*=mh/h;h=mh;}}
+            im._w=w;im._h=h;maxH=Math.max(maxH,h);}
+          it.estH=maxH;
+        }else it.estH=isDesignPage?it.size*(it.nLines===1?1.185:it.nLines*1.21):(it.nLines+(it.nLines>=3?.35:0))*it.size*Math.max(1.14,it.lineMult)*1.07;
+        if(isDesignPage){
+          it.beforePt=Math.max(0,it.top-curY);
+          if(it.beforePt<1.5)it.beforePt=0;
+        }else{
+          const rawGap=it.top-prevBot;it.beforePt=prevBot===mTB?clamp(it.top-mTB,0,64):clamp(rawGap,0,84);
+          if(it.beforePt<2)it.beforePt=0;
+          if(activeFloatBot>0&&it.top>=activeFloatBot-2){
+            const need=Math.max(0,(activeFloatBot+4)-curY);
+            if(need>it.beforePt)it.beforePt=need;
+            it.minBeforePt=need;activeFloatBot=0;
+          }
+          if(it.floats&&it.floats.length)activeFloatBot=Math.max(activeFloatBot,...it.floats.map(im=>im.y+im.h));
+        }
+        curY+=it.beforePt+it.estH;
+        prevBot=Math.max(prevBot,it.bot);
+      }
+      let sumBefore=items.reduce((a,x)=>a+x.beforePt,0),sumText=items.filter(x=>x.kind!=='imgrow').reduce((a,x)=>a+x.estH,0),sumImg=items.filter(x=>x.kind==='imgrow').reduce((a,x)=>a+x.estH,0);
+      let availH=vh-2*mTB,maxFill=isDesignPage?availH*.98:availH*.87;
+      if(sumBefore+sumText+sumImg>maxFill){
+        const k=sumBefore>0?clamp((maxFill-sumText-sumImg)/sumBefore,.12,1):1;
+        for(const it of items)it.beforePt=Math.max(it.minBeforePt||0,it.beforePt*k);
+      }
+      const secKey=`${Math.round(vw)}x${Math.round(vh)}:${mLR}:${mTB}`;
+      const samePrev=sections.length>0&&sections[sections.length-1].secKey===secKey;
+      if(samePrev)sections[sections.length-1].sameNext=true;
+      const pXml=[];
+      for(let k=0;k<items.length;k++){
+        const it=items[k],pb=(k===0&&samePrev)?'<w:pageBreakBefore/>':'';
+        const bef=Math.round(it.beforePt*20);
+        const floatRuns=(it.floats||[]).map(im=>{const m=addMedia(im.bytes,im.ext),pgV=!!im.pagePos;return docxAnchorRun(m.rId,m.num,im._w,im._h,im.x,pgV?im.y:(im.y-it.top),im.w,im.h,pgV?'page':'paragraph',!!im.behind);}).join('');
+        if(it.kind==='imgrow'){
+          if(it.items.length===1){
+            const im=it.items[0],m=addMedia(im.bytes,im.ext),mid=im.x+im.w/2;
+            let jc='',ind='';
+            if(im.fullScan||Math.abs(mid-pageMid)<=Math.max(16,vw*.03))jc='<w:jc w:val="center"/>';
+            else if(Math.abs((im.x+im.w)-(vw-mLR))<=18&&im.x-mLR>bodyW*.4)jc='<w:jc w:val="right"/>';
+            else{const lp=Math.max(0,Math.round((im.x-mLR)*20));if(lp>=100)ind=`<w:ind w:left="${lp}"/>`;}
+            pXml.push(`<w:p><w:pPr>${pb}<w:spacing w:before="${bef}" w:after="0" w:line="240" w:lineRule="auto"/>${ind}${jc}</w:pPr>${docxDrawingRun(m.rId,m.num,im._w,im._h,im.w,im.h)}</w:p>`);
+          }else{
+            const sumRem=idx=>it.items.slice(idx).reduce((a,x)=>a+x._w,0)+(it.items.length-1-idx)*4;
+            const lpPt=clamp(it.items[0].x-mLR,0,Math.max(0,bodyW-sumRem(0))),lp=Math.round(lpPt*20),ind=lp>=80?`<w:ind w:left="${lp}"/>`:'';
+            let curEnd=lp>=80?lpPt:0;const tabXml=[];
+            for(let j=1;j<it.items.length;j++){
+              const im=it.items[j],posPt=Math.max(curEnd+4,Math.min(im.x-mLR,Math.max(curEnd+4,bodyW-sumRem(j))));
+              tabXml.push(`<w:tab w:val="left" w:pos="${Math.max(120,Math.round(posPt*20))}"/>`);
+              curEnd=posPt+im._w;
+            }
+            const runs=it.items.map((im,j)=>{const m=addMedia(im.bytes,im.ext);return(j?'<w:r><w:tab/></w:r>':'')+docxDrawingRun(m.rId,m.num,im._w,im._h,im.w,im.h);}).join('');
+            pXml.push(`<w:p><w:pPr>${pb}<w:tabs>${tabXml.join('')}</w:tabs><w:spacing w:before="${bef}" w:after="0" w:line="240" w:lineRule="auto"/>${ind}</w:pPr>${runs}</w:p>`);
+          }
+        }else if(it.kind==='tabrow'){
+          let tabs='',ind='';
+          if(it.kv&&it.sharedTabX!=null){
+            const lTw=Math.max(0,Math.round(((it.sharedLeftX??it.segs[0].x)-mLR)*20)),lClamped=lTw>=80?lTw:0;
+            const tTw=Math.max(lClamped+240,Math.round((it.sharedTabX-mLR)*20)),hang=tTw-lClamped;
+            tabs=`<w:tab w:val="left" w:pos="${tTw}"/>`;
+            ind=`<w:ind w:left="${tTw}"${hang>0?` w:hanging="${hang}"`:''}/>`;
+          }else{
+            const lp=Math.max(0,Math.round((it.segs[0].x-mLR)*20));if(lp>=100)ind=`<w:ind w:left="${lp}"/>`;
+            tabs=it.segs.slice(1).map((s,j)=>{
+              const isRight=j===it.segs.length-2&&it.segs.length===2&&Math.abs(s.end-bodyR)<=14&&s.x>mLR+bodySpan*.65;
+              const pos=Math.max(120,Math.round(((isRight?s.end:s.x)-mLR)*20));
+              return`<w:tab w:val="${isRight?'right':'left'}" w:pos="${pos}"/>`;
+            }).join('');
+          }
+          const runs=floatRuns+it.segs.map((s,j)=>(j?'<w:r><w:tab/></w:r>':'')+s.runs.map(docxRunXml).join('')).join('');
+          pXml.push(`<w:p><w:pPr>${pb}<w:tabs>${tabs}</w:tabs><w:spacing w:before="${bef}" w:after="0" w:line="256" w:lineRule="auto"/>${ind}</w:pPr>${runs}</w:p>`);
+        }else{
+          const jc=it.align&&it.align!=='left'?`<w:jc w:val="${it.align}"/>`:'';
+          const iAttrs=[];
+          if(it.leftPt>=4)iAttrs.push(`w:left="${Math.round(it.leftPt*20)}"`);
+          if(it.firstPt>=4)iAttrs.push(`w:firstLine="${Math.round(it.firstPt*20)}"`);
+          else if(it.hangPt>=4)iAttrs.push(`w:hanging="${Math.round(it.hangPt*20)}"`);
+          const rPt=it.explicitBox?Math.max(it.rightPt||0,vw-mLR-it.boxRight):(it.rightPt||0);
+          if(rPt>=4)iAttrs.push(`w:right="${Math.round(rPt*20)}"`);
+          const ind=iAttrs.length?`<w:ind ${iAttrs.join(' ')}/>`:'';
+          const ln=isDesignPage?254:Math.round(clamp(it.lineMult||1.12,1.0,2.2)*240);
+          pXml.push(`<w:p><w:pPr>${pb}<w:spacing w:before="${bef}" w:after="0" w:line="${ln}" w:lineRule="auto"/>${ind}${jc}</w:pPr>${floatRuns}${it.runs.map(docxRunXml).join('')}</w:p>`);
+        }
+      }
+      if(!pXml.length)pXml.push(`<w:p>${samePrev?'<w:pPr><w:pageBreakBefore/></w:pPr>':''}</w:p>`);
+      sections.push({vw,vh,mLR,mTB,secKey,pXml,sameNext:false});
+    }
+    const sectXml=s=>{const w=Math.round(s.vw*20),h=Math.round(s.vh*20),or=s.vw>s.vh?' w:orient="landscape"':'',mlr=Math.round(s.mLR*20),mtb=Math.round(s.mTB*20);
+      return`<w:sectPr><w:pgSz w:w="${w}" w:h="${h}"${or}/><w:pgMar w:top="${mtb}" w:right="${mlr}" w:bottom="${mtb}" w:left="${mlr}" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`;};
+    const bodyParts=[];
+    for(let i=0;i<sections.length;i++){
+      const s=sections[i];bodyParts.push(...s.pXml);
+      if(i<sections.length-1&&!s.sameNext)bodyParts.push(`<w:p><w:pPr>${sectXml(s)}</w:pPr></w:p>`);
+    }
+    const lastSec=sections[sections.length-1]||{vw:612,vh:792,mLR:54,mTB:54};
+    bodyParts.push(sectXml(lastSec));
+    const docXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${bodyParts.join('')}</w:body></w:document>`;
+    const stylesXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Helvetica" w:hAnsi="Helvetica" w:cs="Helvetica" w:eastAsia="Helvetica"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+    const relsXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+    const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${media.map(m=>`<Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.file}"/>`).join('')}</Relationships>`;
+    const ctXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+    return makeZip([{name:'[Content_Types].xml',data:ctXml},{name:'_rels/.rels',data:relsXml},{name:'word/document.xml',data:docXml},{name:'word/styles.xml',data:stylesXml},{name:'word/_rels/document.xml.rels',data:docRels},...media.map(m=>({name:'word/media/'+m.file,data:m.bytes,store:true}))]);
+  }finally{if(prevDoc!==S.active&&prevDoc>=0)S.active=prevDoc;}
+}
+async function exportWordDialog(){
+  const d=curDoc();if(!d)return toast('Open a PDF first');endEdit();const n=d.pages.length;
+  const pre=d.pageSel&&d.pageSel.size?[...d.pageSel].filter(i=>i<n).sort((a,b)=>a-b):d.pages.map((_,i)=>i);
+  const noText=[];
+  for(let i=0;i<n;i++){const pg=d.pages[i];if((pg.ocr&&pg.ocr.length)||pg.objects.some(o=>o.type==='text'&&String(o.text||'').trim()))continue;
+    if(!(await getPdfLines(i)).length)noText.push(i+1);}
+  const M=modal('Export to Word (.docx)',`<div class="prow"><label>Pages</label><input id="xwR" style="flex:1" value="${fmtRanges(pre)}" placeholder="e.g. 1-3, 5, 8-"><button class="mini" id="xwAll">All</button></div>
+    <div class="tip" id="xwInfo" style="margin:-2px 0 10px"></div>
+    <label style="display:block;margin:8px 0"><input type="checkbox" id="xwImg" checked> Include pictures &amp; signatures</label>
+    <div id="xwScan" class="tip" style="color:var(--accent);margin:6px 0;display:none"></div>
+    <div class="tip" style="margin-top:8px">Creates an editable Word document (.docx) with flowing paragraphs, fonts, colours, alignment and page sizes — including your edits. Best for letters, contracts and reports; decorative borders and complex multi-column or table layouts are simplified.</div>`);
+  const info=()=>{
+    const idx=parseRanges(M.$('#xwR').value,n);
+    M.$('#xwInfo').innerHTML=idx?`${idx.length} of ${n} page${n>1?'s':''} selected`:`<span style="color:var(--accent)">Type page numbers between 1 and ${n}, for example 1-3, 5</span>`;
+    const scans=idx?idx.map(i=>i+1).filter(p=>noText.includes(p)):[];
+    const wEl=M.$('#xwScan');
+    if(scans.length){wEl.style.display='block';wEl.innerHTML=`<b>Note:</b> page${scans.length>1?'s':''} ${scans.join(', ')} ${scans.length>1?'have':'has'} no selectable text (looks like a scan). Run <b>Recognise Text (OCR)</b> first if you want editable text instead of a page picture.`;}
+    else wEl.style.display='none';
+    return idx;
+  };
+  M.$('#xwR').oninput=info;M.$('#xwAll').onclick=()=>{M.$('#xwR').value=n>1?`1-${n}`:'1';info();};info();
+  M.btn('Cancel','',M.close);
+  M.btn('Export .docx','pri',async()=>{
+    const idx=info();if(!idx)return toast('Check the page numbers');
+    const images=M.$('#xwImg').checked;M.close();
+    try{
+      busy(true,'Building Word document…');
+      const bytes=await buildDocx(d,{pages:idx,images,onProgress:(k,tot)=>busy(true,`Exporting to Word: page ${k} of ${tot}…`)});
+      busy(false);
+      const suffix=idx.length<n?`-page${idx.length>1?'s':''}-${fmtRanges(idx).replace(/, /g,'_')}`:'';
+      const p=await saveBlobAs(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),`${d.name}${suffix}.docx`);
+      if(p===null||p===undefined)return;
+      toast('Saved Word document: '+String(p).split('/').pop(),5000);
+    }catch(e){console.error(e);toast('Word export failed: '+(e.message||e),6000);}finally{busy(false);}
+  });
+}
 function savePasswordDialog(){
   const d=curDoc();if(!d)return toast('Open a PDF first');if(!NATIVE)return toast('Password protection is available in the Folio Mac app',5000);endEdit();
   const M=modal('Save with password',`<div class="tip" style="margin-bottom:10px">Saves a <b>protected copy</b>. Anyone opening it must type the password. Your open document stays unprotected so you can keep editing.</div>
@@ -2160,7 +3141,7 @@ function batchSignDialog(){
   });
 }
 /* ================= Info: tutorial, about, ideas & feedback ================= */
-const APP_VERSION='2.6.3';
+const APP_VERSION='2.7.0';
 const NEEDS_NATIVE=1;   // lowest native shell level this web part needs (see Updater.nativeLevel); raise both when the bridge changes
 const appVersion=()=>window.FOLIO_BUILD?`${APP_VERSION} (build ${window.FOLIO_BUILD})`:`${APP_VERSION} (web)`;
 const K=(...k)=>k.map(x=>`<span class="kbd">${x}</span>`).join('+');
@@ -2173,11 +3154,11 @@ const TUTORIAL=[
   {id:'copy',t:'Copy an element to another PDF',gif:'copy',steps:[`Choose <b>Copy element</b> ${K('C')} and drag a box around a signature, logo or stamp.`,`The white background is removed automatically — click <b>Copy</b>.`,`Switch to the other document tab and press ${K('⌘','V')}. It lands in the same place and size.`],sign:['C — copy element','⌘V — paste']},
   {id:'ocr',t:'Edit scanned pages (OCR)',gif:'',steps:[`A scanned or photographed page is a picture, so there is no text to click. Choose <b>File ▸ Recognise Text (OCR)…</b> (or <b>Tools ▸ Recognise text</b>). It runs on your Mac; nothing is uploaded.`,`Blue boxes now appear around each recognised line. Click one and type, as with a normal PDF.`,`Folio repaints the paper behind the old letters and retypes the line in the closest-looking font. On clean white paper this is hard to spot; on textured, coloured or photographed paper you may see a soft patch. Check <b>Font for new letters</b> if the font looks off.`,`When you save, all recognised text is added invisibly, so the scan becomes searchable and copyable in any PDF reader.`,`Recognition makes mistakes on small, blurry or handwritten text — read the line before you rely on it.`],sign:['Scan = picture','OCR first, then E']},
   {id:'forms',t:'Fill in forms & searchable text',gif:'',steps:[`<b>Forms:</b> when a PDF has form fields they appear as light-blue boxes. Click one and type; tick boxes and lists work too. ${K('Tab')} jumps to the next field.`,`When you save, your answers are printed into the page. The saved PDF shows them everywhere, but its fields can no longer be changed by other apps — keep your original if you need a blank form.`,`<b>Searchable text:</b> text you edit or add stays findable. Even when Folio stores the letters as a sharp picture (to keep the exact font), it adds invisible real text on top, so search, select and copy work in any PDF reader.`,`Letters outside the Western alphabet are searchable only approximately.`],sign:['Tab — next field','Blue box = form field']},
-  {id:'batch',t:'Batch sign, pictures & password',gif:'',steps:[`<b>Batch sign:</b> place your signature on one PDF, select it, and click <b>Apply to many PDFs…</b>. Choose the PDFs, then a folder. Folio saves signed copies (<i>name-signed.pdf</i>) — originals are never changed. Always check a few results.`,`<b>Export pages as images:</b> File ▸ Export Pages as Images… (${K('⇧','⌘','E')}). Choose PNG or JPG and the quality; each page becomes one picture.`,`<b>Save with password:</b> File ▸ Save with Password…. Folio saves a protected copy that asks for the password when opened. A forgotten password cannot be recovered.`,`<b>Compress:</b> File ▸ Save Compressed Copy…. Folio shows the estimated size for each quality level. Need it under a limit? Choose <b>Smaller than</b> and type the size (for example 2 MB) — Folio finds the best quality that fits. Normally only pictures are shrunk and text stays sharp. If your limit is lower than that allows, Folio warns you, recommends a minimum, and — if you continue — turns each page into a picture to reach it (text gets softer and can no longer be edited, but stays searchable).`,`<b>Export pages:</b> in the <b>Pages</b> panel, ${K('⌘')}-click or ${K('Shift')}-click the pages you want, then <b>Export…</b> (or <b>Tools ▸ Export pages</b> and type a range such as 1-3, 5). Save them as one PDF or as a separate PDF for each page; optionally delete them from the document afterwards.`,`All of these are also under <b>Tools</b> in the right-hand panel when nothing is selected.`],sign:['⇧⌘E — export images','Originals stay untouched']},
+  {id:'batch',t:'Batch sign, export & password',gif:'',steps:[`<b>Export to Word:</b> File ▸ Export to Word… (or <b>Tools ▸ Export to Word</b>) saves an editable <i>.docx</i> document with flowing paragraphs, fonts, colours, alignment, tab stops and pictures. On scanned pages, run <b>Recognise Text (OCR)</b> first.`,`<b>Batch sign:</b> place your signature on one PDF, select it, and click <b>Apply to many PDFs…</b>. Choose the PDFs, then a folder. Folio saves signed copies (<i>name-signed.pdf</i>) — originals are never changed. Always check a few results.`,`<b>Export pages as images:</b> File ▸ Export Pages as Images… (${K('⇧','⌘','E')}). Choose PNG or JPG and the quality; each page becomes one picture.`,`<b>Save with password:</b> File ▸ Save with Password…. Folio saves a protected copy that asks for the password when opened. A forgotten password cannot be recovered.`,`<b>Compress:</b> File ▸ Save Compressed Copy…. Folio shows the estimated size for each quality level. Need it under a limit? Choose <b>Smaller than</b> and type the size (for example 2 MB) — Folio finds the best quality that fits. Normally only pictures are shrunk and text stays sharp. If your limit is lower than that allows, Folio warns you, recommends a minimum, and — if you continue — turns each page into a picture to reach it (text gets softer and can no longer be edited, but stays searchable).`,`<b>Export pages:</b> in the <b>Pages</b> panel, ${K('⌘')}-click or ${K('Shift')}-click the pages you want, then <b>Export…</b> (or <b>Tools ▸ Export pages</b> and type a range such as 1-3, 5). Save them as one PDF or as a separate PDF for each page; optionally delete them from the document afterwards.`,`All of these are also under <b>Tools</b> in the right-hand panel when nothing is selected.`],sign:['⇧⌘E — export images','Originals stay untouched']},
   {id:'save',t:'Open, save & print',gif:'',steps:[`${K('⌘','O')} opens PDFs — or drag them onto the window or the Dock icon. Several PDFs open as tabs.`,`${K('⌘','S')} saves straight back to the same file. ${K('⇧','⌘','S')} saves a copy under a new name.`,`${K('⌘','P')} prints. Pinch or ${K('⌘','+')} / ${K('⌘','−')} zooms; hold ${K('Space')} and drag to pan.`,`The <b>Pages</b> panel on the left reorders (drag), rotates, duplicates, deletes and inserts pages.`],sign:['⌘S — save in place','⌘Z — undo']},
 ];
-const CHANGELOG=[['2.6.3','Moving a stamp or signature that is part of the PDF no longer makes it disappear; copy or cut it (⌘C / ⌘X) and paste it into another PDF'],['2.6.2','Editing scanned text: stamps and signatures no longer confuse the font and size; added free look-alikes of Bookman, Century Schoolbook and Palatino'],['2.6.1','Compress below the normal minimum: when a size limit cannot be reached by shrinking pictures, Folio can turn pages into pictures (with a quality warning) instead of refusing'],['2.6','Compress to a size you choose, with estimated sizes for each quality level; export selected pages as one PDF or as separate PDFs'],['2.5','Online updates: Folio can update itself, with a signature check and automatic rollback'],['2.4','Save a compressed copy: shrinks the pictures inside large PDFs'],['2.3','Recognise text in scanned pages (OCR): edit scanned lines and make scans searchable'],['2.2','Fill in PDF form fields; edited text stays searchable and selectable in the saved PDF'],['2.1','Batch sign many PDFs at once; export pages as PNG or JPG pictures; save a password-protected copy'],['2.0','Move, resize and align text (left, centre, right, justify); Info window with tutorial'],['1.6','Select, move and delete lines, shapes and pictures that are part of the PDF'],['1.5','Works with Keynote and Canva PDFs; exact fonts installed on your Mac or added from a font file'],['1.4','Text is removed from the PDF instead of covered; tabs keep their spacing; 85-font library with look-alike matching'],['1.3','Crop pictures; remove book lines from signature photos'],['1.2','⌘S saves in place; smoother pinch zoom; zoom layout fix'],['1.1','Native Mac app with offline libraries'],['1.0','First version: edit text, sign, copy elements, mark up, organise pages']];
-const IDEAS=['A proper redaction tool that permanently removes sensitive content','Digital certificate signatures (verifiable signing)','Export to Word'];
+const CHANGELOG=[['2.7.0','Export to Word (.docx): turns a PDF into an editable Word document with paragraphs, fonts, colours, alignment, tab stops, page sizes and pictures'],['2.6.3','Moving a stamp or signature that is part of the PDF no longer makes it disappear; copy or cut it (⌘C / ⌘X) and paste it into another PDF'],['2.6.2','Editing scanned text: stamps and signatures no longer confuse the font and size; added free look-alikes of Bookman, Century Schoolbook and Palatino'],['2.6.1','Compress below the normal minimum: when a size limit cannot be reached by shrinking pictures, Folio can turn pages into pictures (with a quality warning) instead of refusing'],['2.6','Compress to a size you choose, with estimated sizes for each quality level; export selected pages as one PDF or as separate PDFs'],['2.5','Online updates: Folio can update itself, with a signature check and automatic rollback'],['2.4','Save a compressed copy: shrinks the pictures inside large PDFs'],['2.3','Recognise text in scanned pages (OCR): edit scanned lines and make scans searchable'],['2.2','Fill in PDF form fields; edited text stays searchable and selectable in the saved PDF'],['2.1','Batch sign many PDFs at once; export pages as PNG or JPG pictures; save a password-protected copy'],['2.0','Move, resize and align text (left, centre, right, justify); Info window with tutorial'],['1.6','Select, move and delete lines, shapes and pictures that are part of the PDF'],['1.5','Works with Keynote and Canva PDFs; exact fonts installed on your Mac or added from a font file'],['1.4','Text is removed from the PDF instead of covered; tabs keep their spacing; 85-font library with look-alike matching'],['1.3','Crop pictures; remove book lines from signature photos'],['1.2','⌘S saves in place; smoother pinch zoom; zoom layout fix'],['1.1','Native Mac app with offline libraries'],['1.0','First version: edit text, sign, copy elements, mark up, organise pages']];
+const IDEAS=['Table detection in Export to Word','A proper redaction tool that permanently removes sensitive content','Digital certificate signatures (verifiable signing)'];
 /* Feedback → Google Form → Google Sheet. The form link can be built in (DEFAULT_FEEDBACK_FORM)
    or pasted in Info ▸ Ideas & feedback. Entries are also kept on this Mac and re-sent when offline. */
 const DEFAULT_FEEDBACK_FORM='https://docs.google.com/forms/d/e/1FAIpQLScQw-HsjdXpftFjmzr4QfIS1jGQwSXg74xFHeOQyoQiSHZIkQ/viewform?usp=pp_url&entry.426011067=x&entry.1115075076=y';  // Ade's "Folio feedback" form, responses go to the Google Sheet "Folio feedback (Responses)"

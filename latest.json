@@ -1,9 +1,9 @@
 {
-  "version": "2.6.3",
+  "version": "2.7.0",
   "minNative": 1,
-  "notes": "Moving a stamp or signature no longer makes it disappear; copy or cut parts of the PDF with Cmd-C / Cmd-X and paste them into another PDF",
+  "notes": "Export to Word (.docx): turn a PDF into an editable Word document with paragraphs, fonts, colours, alignment, tab stops, pictures, stamps and signatures - also for scanned PDFs after text recognition",
   "dmg": "",
-  "published": "2026-11-27T07:07:28Z",
+  "published": "2026-12-20T21:58:49Z",
   "files": [
     {
       "path": "fontextra/GUST-FONT-LICENSE.txt",
@@ -1007,8 +1007,8 @@
     },
     {
       "path": "index.html",
-      "sha256": "c0dc92549f056024d7c28808dd51c10b0f744d948fd3aca004beadb5bed5d7b2",
-      "size": 271646
+      "sha256": "d3e2ba1570590b15f64b9b40a89aca81a295ee729075e0eb28306ae008c3cf98",
+      "size": 345248
     },
     {
       "path": "lib/pdf-lib.min.js",

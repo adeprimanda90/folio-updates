@@ -1,9 +1,9 @@
 {
-  "version": "2.7.0",
+  "version": "2.8.0",
   "minNative": 1,
-  "notes": "Export to Word (.docx): turn a PDF into an editable Word document with paragraphs, fonts, colours, alignment, tab stops, pictures, stamps and signatures - also for scanned PDFs after text recognition",
+  "notes": "Edit PDF text, scans and handwriting with the letters of the page itself; protected PDFs are no longer saved with empty pages; bookmarks, links and forms are kept when saving; safer saving; better tables in Export to Word",
   "dmg": "",
-  "published": "2026-12-20T21:58:49Z",
+  "published": "2026-12-22T21:00:08Z",
   "files": [
     {
       "path": "fontextra/GUST-FONT-LICENSE.txt",
@@ -1007,8 +1007,8 @@
     },
     {
       "path": "index.html",
-      "sha256": "d3e2ba1570590b15f64b9b40a89aca81a295ee729075e0eb28306ae008c3cf98",
-      "size": 345248
+      "sha256": "0577cabfb5fff6c0afdbc2c740fefca6fd894201a195f326ff8016d697897701",
+      "size": 566027
     },
     {
       "path": "lib/pdf-lib.min.js",
